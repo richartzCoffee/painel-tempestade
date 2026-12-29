@@ -1,0 +1,252 @@
+"""Servidor HTTP do painel. A API está descrita em docs/API.md."""
+
+import ipaddress
+import json
+import socket
+import urllib.parse
+from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from . import VERSAO, consulta, medicoes
+from .banco import Banco
+from .coletor import Coletor
+from .fontes import openmeteo, satelite
+from .rede import FonteIndisponivel, agora_utc, texto, validar_coordenadas
+
+WEB = Path(__file__).with_name("web")
+TIPOS = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".txt": "text/plain"}
+TAMANHO_MAXIMO = 2_000_000
+SEGURANCA = {
+    "Content-Security-Policy": "; ".join((
+        "default-src 'self'",
+        "img-src 'self' data: https://server.arcgisonline.com https://*.rainviewer.com"
+        " https://gibs.earthdata.nasa.gov",
+        "connect-src 'self' https://api.rainviewer.com",
+        "style-src 'self' 'unsafe-inline'",  # O Leaflet posiciona as camadas com estilos.
+        "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", "object-src 'none'")),
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+class ErroHTTP(Exception):
+    def __init__(self, codigo, mensagem):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
+def carregar_estaticos():
+    """Só os arquivos lidos aqui são servidos. Nenhum caminho do pedido chega ao disco."""
+    arquivos = {"/" + p.name: (p.read_bytes(), TIPOS[p.suffix]) for p in WEB.iterdir() if p.suffix in TIPOS}
+    arquivos["/"] = arquivos.pop("/index.html")
+    return arquivos
+
+
+def validar_local(dados):
+    if not isinstance(dados, dict):
+        raise ValueError("Envie um objeto JSON.")
+    lat, lon = dados.get("lat"), dados.get("lon")
+    validar_coordenadas(lat, lon)
+    local = {campo: texto(dados.get(campo))[:120] for campo in ("nome", "regiao", "pais", "fuso")}
+    if not local["nome"]:
+        raise ValueError("Informe o nome do lugar.")
+    if not local["fuso"]:
+        # Um ponto do mapa não traz fuso. A previsão informa.
+        local["fuso"] = openmeteo.previsao(lat, lon)[0]["fuso"]
+    try:
+        ZoneInfo(local["fuso"])
+    except (KeyError, ValueError, OSError):
+        raise ValueError("Fuso horário desconhecido.") from None
+    return {**local, "lat": round(lat, 5), "lon": round(lon, 5)}
+
+
+class Aplicacao:
+    """Regras da API, sem detalhes de HTTP."""
+
+    def __init__(self, banco, coletor):
+        self.banco = banco
+        self.coletor = coletor
+
+    def local(self):
+        local = self.banco.local_monitorado()
+        return {k: local[k] for k in ("nome", "regiao", "pais", "lat", "lon", "fuso")}
+
+    def trocar_local(self, dados):
+        self.banco.monitorar(validar_local(dados))
+        self.coletor.acordar()
+        return self.local()
+
+    def historico(self):
+        inicio = (agora_utc() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"leituras": self.banco.observacoes_desde(self.banco.local_monitorado()["id"], inicio)}
+
+    def medicoes(self):
+        local_id = self.banco.local_monitorado()["id"]
+        return {"medicoes": self.banco.medicoes(local_id, 10), "total": self.banco.total_medicoes(local_id)}
+
+    def medicoes_csv(self):
+        return medicoes.escrever_csv(self.banco.medicoes(self.banco.local_monitorado()["id"]))
+
+    def gravar_medicoes(self, itens):
+        local = self.banco.local_monitorado()
+        validas = medicoes.validar_lista(itens, local["fuso"])
+        self.banco.gravar_medicoes(local["id"], validas)
+        return {"gravadas": len(validas)}
+
+    def apagar_medicoes(self):
+        return {"apagadas": self.banco.apagar_medicoes(self.banco.local_monitorado()["id"])}
+
+
+class Pedido(BaseHTTPRequestHandler):
+    server_version = "tempestade"
+    sys_version = ""
+    timeout = 20
+
+    def do_GET(self):
+        self._atender(self._get)
+
+    def do_POST(self):
+        self._atender(self._post)
+
+    def do_DELETE(self):
+        self._atender(self._delete)
+
+    def _atender(self, rota):
+        try:
+            self._conferir_host()
+            caminho, _, consulta_url = self.path.partition("?")
+            rota(caminho, urllib.parse.parse_qs(consulta_url, max_num_fields=5))
+        except ErroHTTP as erro:
+            self._json({"erro": str(erro)}, erro.codigo)
+        except FonteIndisponivel as erro:
+            self._json({"erro": str(erro)}, 503)
+        except ValueError as erro:
+            self._json({"erro": str(erro)}, 400)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True  # O navegador fechou a página antes da resposta.
+
+    def _conferir_host(self):
+        """Impede que um site externo aponte o próprio domínio para o painel (DNS rebinding)."""
+        nome = urllib.parse.urlsplit("//" + self.headers.get("Host", "")).hostname or ""
+        if nome in self.server.nomes:
+            return
+        try:
+            ipaddress.ip_address(nome)
+        except ValueError:
+            raise ErroHTTP(403, "Endereço não autorizado. Veja TEMPESTADE_NOMES na documentação.") from None
+
+    def _get(self, caminho, parametros):
+        app = self.server.aplicacao
+
+        def parametro(nome):
+            return parametros.get(nome, [""])[0]
+
+        def coordenada(nome):
+            try:
+                return float(parametro(nome))
+            except ValueError:
+                raise ValueError("Informe lat e lon como números.") from None
+
+        if caminho in self.server.estaticos:
+            corpo, tipo = self.server.estaticos[caminho]
+            self._responder(corpo, tipo, cache="no-cache")
+        elif caminho == "/config.js":
+            self._responder(f"const LOCAL_MONITORADO = {json.dumps(app.local())};", "text/javascript")
+        elif caminho == "/api/local":
+            self._json(app.local())
+        elif caminho == "/api/lugar":
+            self._json(consulta.lugar(app.banco, coordenada("lat"), coordenada("lon")))
+        elif caminho == "/api/cidades":
+            self._json({"cidades": openmeteo.buscar_cidades(parametro("q"))})
+        elif caminho == "/api/satelite":
+            self._json(satelite.horarios(parametro("regiao")))
+        elif caminho == "/api/historico":
+            self._json(app.historico())
+        elif caminho == "/api/medicoes":
+            self._json(app.medicoes())
+        elif caminho == "/api/medicoes.csv":
+            self._responder(app.medicoes_csv(), "text/csv", anexo="medicoes.csv")
+        else:
+            raise ErroHTTP(404, "Não encontrado.")
+
+    def _post(self, caminho, _):
+        app = self.server.aplicacao
+        if caminho == "/api/local":
+            self._json(app.trocar_local(self._corpo_json()))
+        elif caminho == "/api/medicoes":
+            if self._tipo() == "text/csv":
+                itens = medicoes.ler_csv(self._corpo())
+            else:
+                dados = self._corpo_json()
+                itens = dados if isinstance(dados, list) else [dados]
+            self._json(app.gravar_medicoes(itens), 201)
+        else:
+            raise ErroHTTP(404, "Não encontrado.")
+
+    def _delete(self, caminho, _):
+        if caminho != "/api/medicoes":
+            raise ErroHTTP(404, "Não encontrado.")
+        self._json(self.server.aplicacao.apagar_medicoes())
+
+    def _tipo(self):
+        return self.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+
+    def _corpo_json(self):
+        # Exigir este tipo também impede o envio por formulários de outros sites.
+        if self._tipo() != "application/json":
+            raise ErroHTTP(415, "Use Content-Type application/json ou, para medições, text/csv.")
+        return json.loads(self._corpo())
+
+    def _corpo(self):
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("Tamanho inválido.") from None
+        if tamanho > TAMANHO_MAXIMO:
+            raise ErroHTTP(413, "Envio acima de 2 MB.")
+        if tamanho <= 0:
+            raise ValueError("Envio vazio.")
+        try:
+            return self.rfile.read(tamanho).decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("O texto precisa estar em UTF-8.") from None
+
+    def _json(self, dados, codigo=200):
+        self._responder(json.dumps(dados, ensure_ascii=False), "application/json", codigo)
+
+    def _responder(self, corpo, tipo, codigo=200, cache="no-store", anexo=None):
+        if isinstance(corpo, str):
+            corpo = corpo.encode()
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", cache)
+        if anexo:
+            self.send_header("Content-Disposition", f'attachment; filename="{anexo}"')
+        for nome, valor in SEGURANCA.items():
+            self.send_header(nome, valor)
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def log_message(self, *args):
+        """Não registra acessos: endereços IP e lugares consultados são dados pessoais."""
+
+
+class Servidor(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, endereco, banco, nomes=()):
+        super().__init__(endereco, Pedido)
+        maquina = socket.gethostname().lower()
+        self.nomes = {"localhost", maquina, maquina + ".local", *(n.lower() for n in nomes)}
+        self.estaticos = carregar_estaticos()
+        self.aplicacao = Aplicacao(banco, Coletor(banco))
+
+
+def servir(host, porta, dados, nomes=()):
+    servidor = Servidor((host, porta), Banco(Path(dados) / "tempestade.db"), nomes)
+    servidor.aplicacao.coletor.iniciar()
+    print(f"tempestade {VERSAO} em http://{host}:{porta}", flush=True)
+    servidor.serve_forever()

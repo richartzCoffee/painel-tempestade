@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070c16">
+  <title>Tempestade · Risco de tempestade</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/leaflet.css">
+  <link rel="stylesheet" href="/painel.css">
+  <script defer src="/leaflet.js"></script>
+  <script defer src="/config.js"></script>
+  <script defer src="/base.js"></script>
+  <script defer src="/lugar.js"></script>
+  <script defer src="/escolha.js"></script>
+  <script defer src="/ajuda.js"></script>
+  <script defer src="/fontes.js"></script>
+  <script defer src="/risco.js"></script>
+  <script defer src="/previsao.js"></script>
+  <script defer src="/imagens.js"></script>
+  <script defer src="/mapa.js"></script>
+  <script defer src="/observacoes.js"></script>
+  <script defer src="/medicoes.js"></script>
+  <script defer src="/painel.js"></script>
+</head>
+<body>
+  <svg class="simbolos" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-local" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4l-2 3m0-6v6h6m-6 3a8 8 0 0 0 14 4l2-3m0 6v-6h-6"/></symbol>
+    <symbol id="i-hora" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-raio" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7Z"/></symbol>
+    <symbol id="i-temperatura" viewBox="0 0 24 24"><path d="M14 13.4V5a3 3 0 0 0-6 0v8.4a5 5 0 1 0 6 0ZM11 10v7m6-12h3m-3 4h2"/><circle cx="11" cy="17" r="1"/></symbol>
+    <symbol id="i-gota" viewBox="0 0 24 24"><path d="M12 2C10 5 5 10 5 14a7 7 0 0 0 14 0c0-4-5-9-7-12ZM9 14q0 3 3 3"/></symbol>
+    <symbol id="i-vento" viewBox="0 0 24 24"><path d="M3 8h7a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h8a3 3 0 1 1-3 3"/></symbol>
+    <symbol id="i-pressao" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3Zm9-4 5-6M5 12h1m1-5 1 1m4-2V5m6 7h1"/><circle cx="12" cy="14" r="1"/></symbol>
+    <symbol id="i-chuva" viewBox="0 0 24 24"><path d="M5 15a5 5 0 0 1 .5-9.6A6 6 0 0 1 17 7a4.5 4.5 0 0 1 2 8.5M9 13l-2 6m6-4-2 6m6-8-2 6"/></symbol>
+    <symbol id="i-nuvem" viewBox="0 0 24 24"><path d="M7 19a5 5 0 1 1-.6-10A6.5 6.5 0 0 1 19 10a4.5 4.5 0 0 1-1 9Z"/></symbol>
+    <symbol id="i-cape" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="i-mapa" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3Zm7-3v15m6-12v15"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><path d="M21 9a9.5 9.5 0 1 1-6-6m2 8a5 5 0 1 1-4-4m-1 5 9-9"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-satelite" viewBox="0 0 24 24"><path d="m10 11 4-4 4 4-4 4Zm4-4-5-5-4 4 5 5m8 0 5 5-4 4-5-5m2-6 4-4M2 14a8 8 0 0 0 8 8m-4-8a4 4 0 0 0 4 4"/></symbol>
+    <symbol id="i-camadas" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5Zm1 5 9 4 9-4M3 17l9 4 9-4"/></symbol>
+    <symbol id="i-centro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+    <symbol id="i-expandir" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="i-reduzir" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="i-menos" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3v18l15-9Z" stroke="none" fill="currentColor"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5" stroke-linecap="butt"/></symbol>
+    <symbol id="i-baixo" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm-4 9 3 3 5-5"/></symbol>
+    <symbol id="i-atencao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/></symbol>
+    <symbol id="i-alto" viewBox="0 0 24 24"><path d="M12 3 1.5 21h21ZM12 10v4m0 3v.2"/></symbol>
+    <symbol id="i-muito" viewBox="0 0 24 24"><path d="M12 3 1.5 21h21ZM10.4 10v4m0 3v.2m3.2-7.2v4m0 3v.2"/></symbol>
+    <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M3 3v18h19M6 15l5-7 4 4 6-8"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-tabela" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 9v11m6-11v11"/></symbol>
+    <symbol id="i-medicao" viewBox="0 0 24 24"><path d="M8 5H4v17h16V5h-4M8 3h8v4H8Zm0 9h8m-8 5h5"/></symbol>
+    <symbol id="i-antena" viewBox="0 0 24 24"><circle cx="12" cy="9" r="2"/><path d="M8 5a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 2a10 10 0 0 0 0 14M19 2a10 10 0 0 1 0 14M12 11 8 22m4-11 4 11m-6-4h4"/></symbol>
+    <symbol id="i-aviao" viewBox="0 0 24 24"><path d="M10 9V5q2-7 4 0v4l8 6v2l-8-3v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 3v-2Z"/></symbol>
+    <symbol id="i-fontes" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m-1-9H4v15h15v-5"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  </svg>
+
+  <header class="topo">
+    <div class="limite barra">
+      <h1>
+        <svg class="marca" viewBox="0 0 52 54" aria-hidden="true">
+          <path fill="#4ef4ff" d="M2 14 26 0l10 6-3 4-7-4L7 17v19l5 3-3 4-7-4Z"/>
+          <path fill="#f35dfa" d="m50 15-6-4-3 4 4 3v19L26 48l-6-4-3 4 9 6 24-14Z"/>
+          <path fill="#50faff" d="M27 11h10l-9 12h12L14 47l8-17H11Z"/>
+        </svg>
+        <span>Tempestade</span>
+      </h1>
+      <button type="button" class="local" id="abrir-lugar" aria-haspopup="dialog" aria-controls="escolha"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg><span id="local"></span><svg class="icone seta" aria-hidden="true"><use href="#i-seta"/></svg></button>
+      <div class="sincronia">
+        <span class="sinal" id="sinal"></span><span id="quando" role="status">Consultando previsão</span>
+        <button type="button" class="quadrado" id="atualizar" title="Atualizar dados" aria-label="Atualizar dados">
+          <svg class="icone"><use href="#i-recarregar"/></svg>
+        </button>
+        <button type="button" id="abrir-fontes" aria-haspopup="dialog" aria-controls="fontes"><svg class="icone" aria-hidden="true"><use href="#i-fontes"/></svg>Fontes</button>
+      </div>
+      <div class="relogio"><time id="relogio" aria-label="Hora local">--:--:--</time><span id="data"></span></div>
+    </div>
+  </header>
+
+  <dialog id="fontes" aria-labelledby="titulo-fontes">
+    <div class="cabecalho">
+      <h2 id="titulo-fontes"><svg class="icone" aria-hidden="true"><use href="#i-fontes"/></svg>Fontes</h2>
+      <button type="button" class="quadrado" id="fechar-fontes" aria-label="Fechar fontes" autofocus><svg class="icone"><use href="#i-fechar"/></svg></button>
+    </div>
+    <p class="guia-fontes" data-ajuda="origem"><span id="guia-fuso">Horários de Brasília</span> · Última atualização</p>
+    <ul id="lista-fontes"></ul>
+  </dialog>
+
+  <dialog id="escolha" aria-labelledby="titulo-escolha">
+    <div class="cabecalho">
+      <h2 id="titulo-escolha"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg>Escolher lugar</h2>
+      <button type="button" class="quadrado" id="fechar-escolha" aria-label="Fechar"><svg class="icone"><use href="#i-fechar"/></svg></button>
+    </div>
+    <div class="corpo-escolha">
+      <label for="busca-lugar">Cidade do Brasil ou do mundo</label>
+      <input id="busca-lugar" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Ex.: São Paulo, Manaus, Lisboa"
+        role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="sugestoes" aria-describedby="estado-busca">
+      <ul id="sugestoes" role="listbox" aria-label="Lugares encontrados" hidden></ul>
+      <p id="estado-busca" role="status"></p>
+      <div class="acoes-lugar">
+        <button type="button" id="usar-ponto"><svg class="icone" aria-hidden="true"><use href="#i-centro"/></svg>Usar um ponto do mapa</button>
+        <button type="button" id="padrao-escolha" hidden><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg><span>Voltar para <span data-nome-monitorado></span></span></button>
+      </div>
+      <div id="bloco-recentes" hidden>
+        <h3>Recentes</h3>
+        <ul id="recentes"></ul>
+      </div>
+      <p class="nota-lugar">A escolha vale só neste aparelho. A coleta de <span data-nome-monitorado></span> continua.</p>
+    </div>
+  </dialog>
+
+  <main class="limite">
+    <div class="automatica" data-ajuda="automatica">
+      <span id="proxima-busca">Primeira atualização</span>
+      <label for="intervalo">Atualizar sozinho</label>
+      <select id="intervalo">
+        <option value="2">a cada 2 min</option>
+        <option value="5" selected>a cada 5 min</option>
+        <option value="10">a cada 10 min</option>
+        <option value="30">a cada 30 min</option>
+        <option value="0">desligado</option>
+      </select>
+    </div>
+    <div id="outro-lugar" hidden>
+      <span>Você está vendo <strong id="nome-outro"></strong></span>
+      <button type="button" id="monitorar"><svg class="icone" aria-hidden="true"><use href="#i-antena"/></svg>Monitorar este lugar</button>
+      <button type="button" id="voltar-padrao"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg><span>Voltar para <span data-nome-monitorado></span></span></button>
+    </div>
+    <div id="avisos" role="status">
+      <p id="conexao" hidden></p>
+      <p id="defasagem" hidden></p>
+      <p id="falha-fontes" hidden></p>
+      <p id="falha-monitorar" hidden></p>
+    </div>
+    <div id="boletins" aria-live="polite" aria-relevant="additions text">
+      <div id="inmet"></div>
+      <p id="trovoada" hidden></p>
+    </div>
+
+    <section class="painel estacao" id="estacao" aria-labelledby="titulo-estacao">
+      <div class="cabecalho">
+        <h2 id="titulo-estacao" data-ajuda="origem"><span id="estado-estacao" aria-live="polite">Aguardando</span> · <span id="nome-estacao">Medição mais próxima</span> <small id="origem-estacao">Consultando</small></h2>
+        <div class="medido"><svg class="icone"><use href="#i-hora"/></svg><span id="idade-estacao">Aguardando medição</span><time id="hora-estacao"></time></div>
+      </div>
+      <dl class="leituras">
+        <div class="termometro">
+          <dt><svg class="icone"><use href="#i-temperatura"/></svg>Temperatura</dt>
+          <dd id="med-temperatura">–</dd>
+        </div>
+        <div>
+          <dt><svg class="icone"><use href="#i-gota"/></svg>Umidade</dt>
+          <dd id="med-umidade">–</dd>
+        </div>
+        <div>
+          <dt data-ajuda="pressao"><svg class="icone"><use href="#i-pressao"/></svg>Pressão ao nível do mar</dt>
+          <dd id="med-pressao">–</dd>
+          <dd id="tendencia">Sem tendência</dd>
+        </div>
+        <div>
+          <dt><svg class="bussola" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14"/><path d="M16 2v3m0 22v3M2 16h3m22 0h3"/>
+            <g id="med-agulha" opacity="0"><path d="m16 6-4 10 4 10 4-10Z"/><path d="m16 6-4 10h8Z" fill="currentColor"/></g>
+          </svg><span id="med-origem">Vento</span></dt>
+          <dd id="med-vento">–</dd>
+          <dt data-ajuda="rajada">Rajada</dt><dd id="med-rajada">–</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="principal">
+      <section class="painel risco" aria-labelledby="titulo-risco">
+        <div class="cabecalho">
+          <h2 id="titulo-risco" data-ajuda="risco"><svg class="icone"><use href="#i-raio"/></svg><span>Risco de tempestade<small id="subtitulo-risco">Previsão · modelo Open-Meteo</small></span></h2>
+          <span class="hora-risco"><svg class="icone"><use href="#i-hora"/></svg><span id="hora-risco">--:--</span></span>
+        </div>
+        <div class="instrumento">
+          <svg class="raios" viewBox="0 0 460 240" preserveAspectRatio="none" aria-hidden="true">
+            <path id="descarga" d="M-5 12 32 44 30 52 55 73 57 91 74 100 86 123 69 113 85 141 103 151 97 153 134 197M30 52 22 63 27 71 20 86 0 95M57 91 43 86 42 93 10 111M69 113 65 137 49 159 50 189 42 204M466 50 417 97 400 100 393 119 375 128 381 139 355 151 353 164 317 192M417 97 405 85 412 71 409 65 429 39M400 100 416 108 435 105 456 114M381 139 404 160 401 175 419 190 420 217"/>
+            <use href="#descarga" class="resplandor"/>
+          </svg>
+          <div class="medidor">
+            <svg viewBox="0 -18 320 269" id="escala" aria-hidden="true"></svg>
+            <div class="leitura"><strong id="indice">–</strong><span>/ 100</span></div>
+            <div id="nivel" aria-live="polite">Aguardando</div>
+          </div>
+          <div class="assunto">para tempestade na região</div>
+          <span class="nota-raios" data-ajuda="raios">Relâmpagos decorativos</span>
+        </div>
+        <div class="motivos">
+          <h3>Por que este valor?</h3>
+          <ul id="motivos"><li>Aguardando previsão.</li></ul>
+        </div>
+        <dl class="condicoes">
+          <div><dt><svg class="icone"><use href="#i-temperatura"/></svg>Temperatura</dt><dd id="temperatura">–</dd></div>
+          <div><dt><svg class="icone"><use href="#i-gota"/></svg>Umidade</dt><dd id="umidade">–</dd></div>
+          <div>
+            <dt><svg class="bussola" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="14"/><path d="M16 2v3m0 22v3M2 16h3m22 0h3"/>
+              <g id="agulha"><path d="m16 6-4 10 4 10 4-10Z"/><path d="m16 6-4 10h8Z" fill="currentColor"/></g>
+            </svg><span id="origem">Vento</span></dt>
+            <dd id="vento">–</dd>
+          </div>
+          <div><dt data-ajuda="rajada"><svg class="icone"><use href="#i-vento"/></svg>Rajada</dt><dd id="rajada">–</dd></div>
+          <div><dt data-ajuda="chuva"><svg class="icone"><use href="#i-chuva"/></svg>Chance de chuva</dt><dd id="chance">–</dd></div>
+          <div><dt data-ajuda="chuva"><svg class="icone"><use href="#i-nuvem"/></svg>Chuva prevista</dt><dd id="volume">–</dd></div>
+          <div><dt data-ajuda="pressao"><svg class="icone"><use href="#i-pressao"/></svg>Pressão ao nível do mar</dt><dd id="pressao">–</dd></div>
+          <div><dt data-ajuda="cape"><svg class="icone"><use href="#i-cape"/></svg><abbr title="Energia potencial convectiva disponível">CAPE</abbr></dt><dd id="cape">–</dd></div>
+        </dl>
+      </section>
+
+      <div id="lugar-mapa">
+        <section class="painel regional" id="regional" aria-labelledby="titulo-mapa">
+          <div class="cabecalho">
+            <h2 id="titulo-mapa" data-ajuda="camadas"><svg class="icone"><use href="#i-mapa"/></svg>Mapa regional</h2>
+            <div class="camadas" role="group" aria-label="Camada meteorológica">
+              <button type="button" data-camada="radar" aria-pressed="true"><svg class="icone"><use href="#i-radar"/></svg>Radar<span> de chuva</span></button>
+              <button type="button" data-camada="geocolor" aria-pressed="false" title="Nuvens · GOES-East GeoColor"><svg class="icone"><use href="#i-nuvem"/></svg>Nuvens</button>
+              <button type="button" data-camada="infravermelho" aria-pressed="false" title="Topos de nuvem · GOES-East banda 13"><svg class="icone"><use href="#i-satelite"/></svg>Infravermelho</button>
+            </div>
+          </div>
+          <div class="visor">
+            <div id="mapa" role="region" aria-label="Mapa regional"></div>
+            <div id="mira" role="group" aria-label="Escolher um ponto do mapa" hidden>
+              <span>Toque no lugar desejado ou mova o mapa.</span>
+              <button type="button" id="usar-centro">Usar o centro</button>
+              <button type="button" id="cancelar-ponto">Cancelar</button>
+            </div>
+            <div class="bases" role="group" aria-label="Mapa de base">
+              <button type="button" data-base="escuro" aria-pressed="true"><svg class="icone"><use href="#i-camadas"/></svg>Escuro</button>
+              <button type="button" data-base="satelite" aria-pressed="false">Satélite</button>
+            </div>
+            <div class="controles">
+              <button type="button" class="quadrado" id="ampliar" aria-label="Ampliar mapa" title="Ampliar mapa"><svg class="icone"><use href="#i-expandir"/></svg></button>
+              <button type="button" class="quadrado" id="mais" aria-label="Aumentar zoom" title="Aumentar zoom"><svg class="icone"><use href="#i-mais"/></svg></button>
+              <button type="button" class="quadrado" id="menos" aria-label="Diminuir zoom" title="Diminuir zoom"><svg class="icone"><use href="#i-menos"/></svg></button>
+              <button type="button" class="quadrado" id="centralizar" aria-label="Centralizar" title="Centralizar"><svg class="icone"><use href="#i-centro"/></svg></button>
+            </div>
+            <button type="button" id="alternar-legenda" aria-expanded="false" aria-controls="legenda">
+              <svg class="icone"><use href="#i-tabela"/></svg>Legenda<svg class="icone seta"><use href="#i-seta"/></svg>
+            </button>
+            <div id="aguarde" role="status" hidden>Carregando imagem…</div>
+            <div class="coordenadas" title="Coordenadas do centro do mapa">
+              <svg class="icone"><use href="#i-centro"/></svg><span id="coordenadas"></span>
+            </div>
+            <div class="atribuicao">Esri · <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> · NASA EOSDIS GIBS</div>
+          </div>
+          <div class="legenda" id="legenda" data-camada="radar" hidden>
+            <div class="escala-mapa">
+              <div>
+                <strong id="descricao">Intensidade da chuva</strong>
+                <div id="fonte-imagem">Fonte: RainViewer · sem imagem</div>
+              </div>
+              <div class="cores">
+                <div class="espectro"></div>
+                <div class="extremos"><span id="de">Fraca</span><span id="ate">Forte</span></div>
+              </div>
+            </div>
+            <p id="nota-radar" hidden>Sem cor pode ser tempo seco ou falta de radar na região.</p>
+            <ul id="simbolos-mapa">
+              <li><span class="ponto-cidade"></span><b id="simbolo-lugar"></b></li>
+              <li><span class="distancia"></span>Círculos de distância</li>
+              <li><span class="simbolo-aeroporto"><svg class="icone"><use href="#i-aviao"/></svg></span>Aeroporto</li>
+            </ul>
+          </div>
+          <div class="rede" id="pontos-mapa" role="group" aria-label="Pontos no mapa" hidden>
+            <button type="button" id="alternar-aeroporto" aria-controls="mapa" aria-pressed="true"><svg class="icone"><use href="#i-aviao"/></svg><span id="codigo-aeroporto"></span></button>
+            <span data-ajuda="aeroporto"></span>
+          </div>
+          <p id="sem-satelite" hidden></p>
+          <div id="falhas" role="status"></div>
+          <div class="reproducao">
+            <button type="button" id="play" class="quadrado" disabled aria-label="Reproduzir quadros" title="Reproduzir quadros"><svg class="icone"><use href="#i-play"/></svg></button>
+            <div class="quadro"><time id="horario">--:--</time><span id="idade">Carregando</span></div>
+            <div class="seletor">
+              <input type="range" id="quadro" min="0" max="12" value="12" disabled aria-label="Horário da imagem">
+              <div id="marcas" aria-hidden="true"></div>
+            </div>
+            <div class="opacidade">
+              <div class="rotulo-opacidade"><label for="opacidade">Opacidade</label><span data-ajuda="opacidade"></span><output id="porcentagem" for="opacidade">75%</output></div>
+              <input type="range" min="0" max="100" value="75" step="5" id="opacidade">
+            </div>
+          </div>
+        </section>
+      </div>
+      <dialog id="tela" aria-label="Mapa regional ampliado"></dialog>
+    </div>
+
+    <section class="painel series" aria-labelledby="titulo-series">
+      <div class="cabecalho">
+        <h2 id="titulo-series"><svg class="icone"><use href="#i-grafico"/></svg><span id="titulo-24h">Últimas 24 h</span></h2>
+        <span id="ajuda-series">Medições do aeroporto · Toque ou use as setas para consultar</span>
+      </div>
+      <p id="estado-series" role="status">Aguardando histórico.</p>
+      <div id="minigraficos" hidden></div>
+    </section>
+
+    <section id="picos" aria-label="Pico de risco de tempestade por dia"></section>
+
+    <section class="painel previsao" aria-labelledby="titulo-previsao">
+      <div class="cabecalho">
+        <h2 id="titulo-previsao" data-ajuda="grafico"><svg class="icone"><use href="#i-grafico"/></svg>Risco de tempestade nas próximas 48 h</h2>
+        <div id="niveis" aria-label="Escala de risco"></div>
+      </div>
+      <p id="sem-previsao">Aguardando previsão por hora.</p>
+      <div id="com-previsao" hidden>
+        <div class="grafico">
+          <svg id="curva" aria-hidden="true"></svg>
+          <input type="range" min="0" max="47" value="0" id="hora" aria-label="Previsão por hora" aria-describedby="detalhes motivos-hora">
+        </div>
+        <div class="consulta">
+          <button type="button" class="quadrado" id="anterior" aria-label="Hora anterior"><svg class="icone"><use href="#i-seta"/></svg></button>
+          <div id="detalhes"></div>
+          <button type="button" class="quadrado" id="proxima" aria-label="Próxima hora"><svg class="icone"><use href="#i-seta"/></svg></button>
+        </div>
+        <ul id="motivos-hora" aria-label="Por que este valor?"></ul>
+        <details>
+          <summary><svg class="icone"><use href="#i-tabela"/></svg>Tabela por hora<svg class="icone seta"><use href="#i-seta"/></svg></summary>
+          <div class="tabela" tabindex="0" role="region" aria-label="Previsão horária"><table id="tabela"></table></div>
+        </details>
+      </div>
+    </section>
+
+    <div class="painel medicoes" id="painel-medicoes" data-ajuda="medicoes">
+      <details>
+        <summary><svg class="icone"><use href="#i-medicao"/></svg>Medições próprias<span id="total"></span><svg class="icone seta"><use href="#i-seta"/></svg></summary>
+        <div class="conteudo">
+          <p>As medições ficam no banco deste painel, para calibração futura. Elas ainda não alteram o índice.</p>
+          <form id="medicao">
+            <label>Data e hora local<input name="hora" type="datetime-local"></label>
+            <label>Chuva (mm)<input name="chuva_mm" type="number" step="any" min="0" max="500"></label>
+            <label>Temperatura (°C)<input name="temperatura" type="number" step="any" min="-20" max="55"></label>
+            <label>Umidade (%)<input name="umidade" type="number" step="any" min="0" max="100"></label>
+            <label>Pressão (hPa)<input name="pressao" type="number" step="any" min="850" max="1100"></label>
+            <label>Vento (km/h)<input name="vento_kmh" type="number" step="any" min="0" max="350"></label>
+            <label>Vento vindo de (°)<input name="vento_dir" type="number" step="any" min="0" max="360"></label>
+            <label>Teve tempestade?<select name="tempestade"><option value="">Não informar</option><option value="1">Sim</option><option value="0">Não</option></select></label>
+            <button type="submit">Salvar medição</button>
+          </form>
+          <div class="acoes-medicoes">
+            <button type="button" id="importar-csv">Importar CSV</button>
+            <a href="/api/medicoes.csv" download>Exportar CSV</a>
+            <input type="file" id="arquivo-csv" accept=".csv,text/csv" hidden>
+          </div>
+          <p id="resultado" role="status"></p>
+          <h3>Últimas medições</h3>
+          <p id="vazio">Nenhuma medição registrada.</p>
+          <div class="tabela" id="historico" tabindex="0" role="region" aria-label="Medições recentes" hidden><table id="medidas"></table></div>
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer class="limite">
+    <svg class="icone"><use href="#i-atencao"/></svg>
+    <div>
+      <p>O índice é uma estimativa de risco de tempestade, não uma probabilidade. Não substitui os avisos oficiais. <strong id="emergencia">Defesa Civil 199.</strong><span id="emergencia-exterior" hidden>Consulte o serviço oficial de meteorologia do país.</span></p>
+      <p>Previsão do <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · Mapas Esri · Radar RainViewer · Satélite NASA EOSDIS GIBS</p>
+      <p>Avisos oficiais do INMET · Boletins do aeroporto via NOAA Aviation Weather Center · <span id="nota-fuso">Horários de Brasília</span></p>
+    </div>
+  </footer>
+</body>
+</html>

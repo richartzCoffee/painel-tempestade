@@ -1,0 +1,27 @@
+[Unit]
+Description=Painel de risco de tempestade
+Documentation=file:///usr/share/doc/tempestade/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=-/etc/default/tempestade
+ExecStart=/usr/bin/tempestade servir
+Restart=always
+RestartSec=5
+
+# Usuário temporário, sem acesso às pastas pessoais. O banco fica em /var/lib/tempestade.
+DynamicUser=yes
+StateDirectory=tempestade
+StateDirectoryMode=0700
+UMask=0077
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# Configuração do serviço. Depois de mudar: sudo systemctl restart tempestade
+
+# 127.0.0.1 aceita só este computador. Para abrir na rede local, use 0.0.0.0.
+# O painel não tem senha: não o exponha à internet.
+TEMPESTADE_HOST=127.0.0.1
+TEMPESTADE_PORTA=8080
+
+# Outros nomes pelos quais o painel é acessado, separados por vírgula.
+# Endereços IP, localhost e o nome deste computador já são aceitos.
+TEMPESTADE_NOMES=

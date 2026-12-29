@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi
+# "apt remove" mantém o banco. "apt purge" apaga também os dados.
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/private/tempestade
+    rm -rf /var/lib/tempestade
+fi
