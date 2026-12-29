@@ -1,5 +1,7 @@
+import html
 import http.client
 import json
+import sqlite3
 import tempfile
 import threading
 from pathlib import Path
@@ -49,7 +51,8 @@ class API(ComBanco):
         self.assertEqual(codigo, 200)
         for arquivo in [t.split('"')[0] for t in pagina.split('src="/')[1:]]:
             self.assertEqual(self.pedir("GET", "/" + arquivo)[0], 200, arquivo)
-        self.assertIn('"lat": -23.5475', self.pedir("GET", "/config.js")[1])
+        local = html.unescape(pagina.partition('name="lugar-monitorado" content="')[2].partition('"')[0])
+        self.assertEqual(json.loads(local)["lat"], -23.5475)
         for caminho in ("/index.html", "/../banco.py", "/%2e%2e/banco.py", "/api/x"):
             self.assertEqual(self.pedir("GET", caminho)[0], 404, caminho)
 
@@ -69,13 +72,39 @@ class API(ComBanco):
         self.assertEqual(self.pedir("GET", "/api/medicoes.csv")[1].splitlines()[2], "2026-01-01T10:00,21.5,40.0,,,,,")
         self.assertEqual(self.pedir("DELETE", "/api/medicoes"), (200, {"apagadas": 2}))
 
+    def test_csv_do_excel_em_windows_1252(self):
+        csv = "hora;tempestade\r\n01/01/2026 10:00;não\r\n".encode("cp1252")
+        self.assertEqual(self.pedir("POST", "/api/medicoes", csv, "text/csv"), (201, {"gravadas": 1}))
+        self.assertEqual(self.pedir("GET", "/api/medicoes")[1]["medicoes"][0]["tempestade"], 0)
+
+    def test_apagar_tudo(self):
+        self.banco.monitorar({"nome": "Lisboa", "regiao": "", "pais": "PT", "lat": 38.7, "lon": -9.1,
+                              "fuso": "Europe/Lisbon"})
+        self.pedir("POST", "/api/medicoes", {"umidade": 1})
+        codigo, local = self.pedir("DELETE", "/api/tudo")
+        self.assertEqual((codigo, local["nome"]), (200, "São Paulo"))
+        for tabela in ("medicao", "previsao", "observacao"):
+            self.assertEqual(self.banco._ler(f"SELECT * FROM {tabela}"), [])
+        self.assertEqual(len(self.banco._ler("SELECT * FROM local")), 1)
+
     def test_envios_recusados(self):
         for corpo, tipo, codigo in (("{", "application/json", 400), ('{"umidade":1}', "text/plain", 415),
-                                    ("", "application/json", 400), (b"hora\xff", "text/csv", 400),
+                                    ("", "application/json", 400), (b"{\xff}", "application/json", 400),
                                     ([{"umidade": 1}, {"umidade": 900}], "application/json", 400)):
             with self.subTest(corpo=corpo):
                 self.assertEqual(self.pedir("POST", "/api/medicoes", corpo, tipo)[0], codigo)
-        self.assertEqual(self.banco.total_medicoes(1), 0)
+        self.assertEqual(self.pedir("GET", "/api/medicoes")[1]["total"], 0)
+
+    def test_erro_interno_nao_expoe_detalhes(self):
+        with patch.object(self.banco, "gravar_medicoes", side_effect=sqlite3.OperationalError("disco cheio")):
+            with patch("builtins.print") as registro:
+                resposta = self.pedir("POST", "/api/medicoes", {"umidade": 1})
+        self.assertEqual(resposta, (500, {"erro": "Erro interno do painel."}))
+        self.assertNotIn("disco", str(registro.call_args))
+
+    def test_nome_do_lugar_nao_vira_html(self):
+        self.banco.monitorar({**self.banco.local_monitorado(), "nome": '"><script>alert(1)</script>'})
+        self.assertNotIn("<script>alert", self.pedir("GET", "/")[1])
 
     def test_trocar_local(self):
         self.responder(amostra("previsao_toquio"))

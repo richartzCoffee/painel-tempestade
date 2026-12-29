@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 /dist/
+/dados-teste/
+/*.csv
 *.db
 *.db-shm
 *.db-wal

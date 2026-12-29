@@ -24,7 +24,7 @@ def _reais(campos):
 MIGRACOES = (
     f"""
     CREATE TABLE local (
-        id INTEGER PRIMARY KEY, nome TEXT NOT NULL, regiao TEXT NOT NULL, pais TEXT NOT NULL,
+        id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, regiao TEXT NOT NULL, pais TEXT NOT NULL,
         lat REAL NOT NULL, lon REAL NOT NULL, fuso TEXT NOT NULL,
         monitorado INTEGER NOT NULL DEFAULT 0, UNIQUE (lat, lon)
     );
@@ -69,6 +69,7 @@ class Banco:
     def __init__(self, caminho):
         self.caminho = Path(caminho)
         self.caminho.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.caminho.touch(mode=0o600)  # O banco indica onde a pessoa mora.
         self._migrar()
         if self.local_monitorado() is None:
             self.monitorar(LOCAL_INICIAL)
@@ -98,17 +99,35 @@ class Banco:
         linhas = self._ler("SELECT * FROM local WHERE monitorado = 1")
         return linhas[0] if linhas else None
 
+    @staticmethod
+    def _inserir_monitorado(con, local):
+        campos = ", ".join(_CAMPOS_LOCAL)
+        marcas = ", ".join(":" + c for c in _CAMPOS_LOCAL)
+        con.execute(f"INSERT INTO local ({campos}, monitorado) VALUES ({marcas}, 1)", local)
+
     def monitorar(self, local):
         """Troca o lugar monitorado. O histórico dos outros lugares é mantido."""
-        colunas = ", ".join(_CAMPOS_LOCAL)
-        marcas = ", ".join(":" + c for c in _CAMPOS_LOCAL)
         with self._conectar() as con, con:
             con.execute("UPDATE local SET monitorado = 0 WHERE monitorado = 1")
-            con.execute(f"""
-                INSERT INTO local ({colunas}, monitorado) VALUES ({marcas}, 1)
-                ON CONFLICT (lat, lon) DO UPDATE SET monitorado = 1, nome = excluded.nome,
-                    regiao = excluded.regiao, pais = excluded.pais, fuso = excluded.fuso
-            """, local)
+            # As coordenadas da mesma cidade variam nas últimas casas conforme a origem.
+            mesmo = con.execute("""
+                SELECT id FROM local WHERE abs(lat - :lat) < 0.01 AND abs(lon - :lon) < 0.01
+                ORDER BY abs(lat - :lat) + abs(lon - :lon) LIMIT 1
+            """, local).fetchone()
+            if mesmo:
+                con.execute("""
+                    UPDATE local SET monitorado = 1, nome = :nome, regiao = :regiao, pais = :pais, fuso = :fuso
+                    WHERE id = :id
+                """, {**local, "id": mesmo["id"]})
+            else:
+                self._inserir_monitorado(con, local)
+
+    def apagar_tudo(self):
+        """Apaga os lugares e, em cascata, tudo o que foi gravado sobre eles."""
+        with self._conectar() as con, con:
+            con.execute("PRAGMA secure_delete = ON")
+            con.execute("DELETE FROM local")
+            self._inserir_monitorado(con, LOCAL_INICIAL)
 
     # Previsão
 

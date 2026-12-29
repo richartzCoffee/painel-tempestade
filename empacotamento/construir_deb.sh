@@ -14,6 +14,7 @@ install -Dm755 empacotamento/tempestade.sh "$raiz/usr/bin/tempestade"
 install -Dm644 empacotamento/tempestade.service "$raiz/usr/lib/systemd/system/tempestade.service"
 install -Dm644 empacotamento/tempestade.default "$raiz/etc/default/tempestade"
 install -Dm644 README.md "$raiz/usr/share/doc/tempestade/README.md"
+install -Dm644 -t "$raiz/usr/share/doc/tempestade/docs" docs/*.md
 install -Dm644 tempestade/web/leaflet-LICENSE.txt "$raiz/usr/share/doc/tempestade/copyright"
 for etapa in postinst prerm postrm; do
     install -Dm755 "empacotamento/$etapa" "$raiz/DEBIAN/$etapa"
@@ -35,4 +36,4 @@ CONTROLE
 
 chmod -R u=rwX,go=rX "$raiz/usr" "$raiz/etc"
 mkdir -p dist
-dpkg-deb --root-owner-group --build "$raiz" "dist/tempestade_${versao}_all.deb"
+dpkg-deb -Zxz --root-owner-group --build "$raiz" "dist/tempestade_${versao}_all.deb"

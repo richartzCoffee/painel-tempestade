@@ -58,7 +58,7 @@ async function obter(url, opcoes = {}, limite = 12000) {
 function enviar(url, corpo, tipo = "application/json") {
   return obter(url, {
     method: "POST", headers: {"Content-Type": tipo},
-    body: typeof corpo === "string" ? corpo : JSON.stringify(corpo)
+    body: corpo instanceof Blob ? corpo : JSON.stringify(corpo)
   }, 45000);
 }
 

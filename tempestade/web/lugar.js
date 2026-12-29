@@ -37,8 +37,8 @@ function lugarValido(v) {
   };
 }
 
-// O servidor informa em /config.js o lugar que ele acompanha e grava no banco.
-const MONITORADO = lugarValido(LOCAL_MONITORADO);
+// O servidor escreve na página o lugar que ele acompanha e grava no banco.
+const MONITORADO = lugarValido(JSON.parse(document.querySelector("meta[name=lugar-monitorado]").content));
 
 const mesmoLugar = (a, b) => Math.abs(a.lat - b.lat) < .02 && Math.abs(a.lon - b.lon) < .02;
 

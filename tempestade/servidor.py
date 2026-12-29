@@ -1,5 +1,6 @@
 """Servidor HTTP do painel. A API está descrita em docs/API.md."""
 
+import html
 import ipaddress
 import json
 import socket
@@ -26,6 +27,7 @@ SEGURANCA = {
         "connect-src 'self' https://api.rainviewer.com",
         "style-src 'self' 'unsafe-inline'",  # O Leaflet posiciona as camadas com estilos.
         "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", "object-src 'none'")),
+    "Cross-Origin-Resource-Policy": "same-origin",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
 }
@@ -40,8 +42,7 @@ class ErroHTTP(Exception):
 def carregar_estaticos():
     """Só os arquivos lidos aqui são servidos. Nenhum caminho do pedido chega ao disco."""
     arquivos = {"/" + p.name: (p.read_bytes(), TIPOS[p.suffix]) for p in WEB.iterdir() if p.suffix in TIPOS}
-    arquivos["/"] = arquivos.pop("/index.html")
-    return arquivos
+    return arquivos, arquivos.pop("/index.html")[0].decode()
 
 
 def validar_local(dados):
@@ -59,7 +60,7 @@ def validar_local(dados):
         ZoneInfo(local["fuso"])
     except (KeyError, ValueError, OSError):
         raise ValueError("Fuso horário desconhecido.") from None
-    return {**local, "lat": round(lat, 5), "lon": round(lon, 5)}
+    return {**local, "lat": round(lat, 3), "lon": round(lon, 3)}
 
 
 class Aplicacao:
@@ -99,6 +100,12 @@ class Aplicacao:
         return {"apagadas": self.banco.apagar_medicoes(self.banco.local_monitorado()["id"])}
 
 
+    def apagar_tudo(self):
+        self.banco.apagar_tudo()
+        self.coletor.acordar()
+        return self.local()
+
+
 class Pedido(BaseHTTPRequestHandler):
     server_version = "tempestade"
     sys_version = ""
@@ -126,6 +133,10 @@ class Pedido(BaseHTTPRequestHandler):
             self._json({"erro": str(erro)}, 400)
         except (ConnectionError, TimeoutError):
             self.close_connection = True  # O navegador fechou a página antes da resposta.
+        except Exception as erro:
+            # Só o tipo: a mensagem poderia trazer dados do pedido.
+            print("falha inesperada na API:", type(erro).__name__, flush=True)
+            self._json({"erro": "Erro interno do painel."}, 500)
 
     def _conferir_host(self):
         """Impede que um site externo aponte o próprio domínio para o painel (DNS rebinding)."""
@@ -149,11 +160,13 @@ class Pedido(BaseHTTPRequestHandler):
             except ValueError:
                 raise ValueError("Informe lat e lon como números.") from None
 
-        if caminho in self.server.estaticos:
+        if caminho == "/":
+            # O lugar vai dentro da página. Num script ou JSON avulso, outro site poderia lê-lo.
+            local = html.escape(json.dumps(app.local(), ensure_ascii=False))
+            self._responder(self.server.pagina.replace("{{LOCAL_MONITORADO}}", local), "text/html")
+        elif caminho in self.server.estaticos:
             corpo, tipo = self.server.estaticos[caminho]
             self._responder(corpo, tipo, cache="no-cache")
-        elif caminho == "/config.js":
-            self._responder(f"const LOCAL_MONITORADO = {json.dumps(app.local())};", "text/javascript")
         elif caminho == "/api/local":
             self._json(app.local())
         elif caminho == "/api/lugar":
@@ -177,7 +190,7 @@ class Pedido(BaseHTTPRequestHandler):
             self._json(app.trocar_local(self._corpo_json()))
         elif caminho == "/api/medicoes":
             if self._tipo() == "text/csv":
-                itens = medicoes.ler_csv(self._corpo())
+                itens = medicoes.ler_csv(medicoes.decodificar(self._corpo()))
             else:
                 dados = self._corpo_json()
                 itens = dados if isinstance(dados, list) else [dados]
@@ -186,9 +199,13 @@ class Pedido(BaseHTTPRequestHandler):
             raise ErroHTTP(404, "Não encontrado.")
 
     def _delete(self, caminho, _):
-        if caminho != "/api/medicoes":
+        app = self.server.aplicacao
+        if caminho == "/api/medicoes":
+            self._json(app.apagar_medicoes())
+        elif caminho == "/api/tudo":
+            self._json(app.apagar_tudo())
+        else:
             raise ErroHTTP(404, "Não encontrado.")
-        self._json(self.server.aplicacao.apagar_medicoes())
 
     def _tipo(self):
         return self.headers.get("Content-Type", "").partition(";")[0].strip().lower()
@@ -197,7 +214,10 @@ class Pedido(BaseHTTPRequestHandler):
         # Exigir este tipo também impede o envio por formulários de outros sites.
         if self._tipo() != "application/json":
             raise ErroHTTP(415, "Use Content-Type application/json ou, para medições, text/csv.")
-        return json.loads(self._corpo())
+        try:
+            return json.loads(self._corpo())
+        except UnicodeDecodeError:
+            raise ValueError("O texto precisa estar em UTF-8.") from None
 
     def _corpo(self):
         try:
@@ -208,10 +228,7 @@ class Pedido(BaseHTTPRequestHandler):
             raise ErroHTTP(413, "Envio acima de 2 MB.")
         if tamanho <= 0:
             raise ValueError("Envio vazio.")
-        try:
-            return self.rfile.read(tamanho).decode("utf-8")
-        except UnicodeDecodeError:
-            raise ValueError("O texto precisa estar em UTF-8.") from None
+        return self.rfile.read(tamanho)
 
     def _json(self, dados, codigo=200):
         self._responder(json.dumps(dados, ensure_ascii=False), "application/json", codigo)
@@ -241,8 +258,11 @@ class Servidor(ThreadingHTTPServer):
         super().__init__(endereco, Pedido)
         maquina = socket.gethostname().lower()
         self.nomes = {"localhost", maquina, maquina + ".local", *(n.lower() for n in nomes)}
-        self.estaticos = carregar_estaticos()
+        self.estaticos, self.pagina = carregar_estaticos()
         self.aplicacao = Aplicacao(banco, Coletor(banco))
+
+    def handle_error(self, request, client_address):
+        """Uma conexão cortada não é registrada: o padrão escreveria o IP de quem acessa."""
 
 
 def servir(host, porta, dados, nomes=()):

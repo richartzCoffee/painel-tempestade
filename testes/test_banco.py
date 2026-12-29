@@ -47,7 +47,7 @@ class TesteBanco(unittest.TestCase):
         self.banco.monitorar(LISBOA)
         outro = self.banco.local_monitorado()["id"]
         self.assertEqual(self.banco.total_medicoes(outro), 0)
-        self.banco.monitorar({**LOCAL_INICIAL, "nome": "Sampa"})
+        self.banco.monitorar({**LOCAL_INICIAL, "nome": "Sampa", "lat": -23.547, "lon": -46.636})
         self.assertEqual(self.banco.local_monitorado()["id"], self.local)
         self.assertEqual(self.banco.local_monitorado()["nome"], "Sampa")
         self.assertEqual(self.banco.total_medicoes(self.local), 1)

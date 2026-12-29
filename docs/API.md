@@ -16,6 +16,7 @@ Não há senha. Veja [Privacidade](PRIVACIDADE.md) antes de abrir o painel na re
 | `GET /api/medicoes.csv` | todas as medições em CSV |
 | `POST /api/medicoes` | grava uma medição, uma lista em JSON ou um CSV |
 | `DELETE /api/medicoes` | apaga todas as medições do lugar monitorado |
+| `DELETE /api/tudo` | apaga tudo e volta a monitorar São Paulo |
 
 Gravar uma medição. Sem `hora`, vale o momento atual:
 

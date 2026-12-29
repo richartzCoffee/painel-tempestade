@@ -39,7 +39,7 @@ function tendencia(e, leituras) {
   const alvo = agora - 60 * MINUTO;
   let anterior;
   for (const l of leituras) {
-    if (l.pressao == null || l.tempo >= agora || l.tempo < alvo - 15 * MINUTO) continue;
+    if (l.codigo !== e?.codigo || l.pressao == null || l.tempo >= agora || l.tempo < alvo - 15 * MINUTO) continue;
     if (!anterior || Math.abs(l.tempo - alvo) < Math.abs(anterior.tempo - alvo)) anterior = l;
   }
   const saida = $("tendencia");

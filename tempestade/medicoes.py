@@ -36,7 +36,7 @@ def _ler_hora(valor, fuso):
 
 def _ler_valor(campo, valor):
     if isinstance(valor, str):
-        valor = valor.strip().lower()
+        valor = valor.strip().lower().replace(",", ".")
         if campo == "tempestade":
             valor = _SIM_NAO.get(valor, valor)
     if valor is None or valor == "":
@@ -81,8 +81,16 @@ def validar_lista(itens, fuso):
     return medicoes
 
 
+def decodificar(dados):
+    """UTF-8 ou, se não for, o Windows-1252 que o Excel em português costuma gravar."""
+    try:
+        return dados.decode("utf-8")
+    except UnicodeDecodeError:
+        return dados.decode("cp1252", errors="replace")
+
+
 def ler_csv(texto):
-    """Aceita vírgula ou ponto e vírgula. Com ponto e vírgula, o decimal pode ter vírgula."""
+    """Aceita vírgula ou ponto e vírgula. O decimal pode ter vírgula."""
     texto = texto.removeprefix("\ufeff")
     separador = ";" if ";" in texto.partition("\n")[0] else ","
     leitor = csv.DictReader(io.StringIO(texto), delimiter=separador, skipinitialspace=True)
@@ -99,8 +107,6 @@ def ler_csv(texto):
                 raise ValueError(f"linha {leitor.line_num}: há mais valores do que colunas")
             if not (linha["hora"] or "").strip():
                 raise ValueError(f"linha {leitor.line_num}: informe a hora")
-            if separador == ";":
-                linha = {k: v and v.replace(",", ".") for k, v in linha.items()}
             itens.append(linha)
     except csv.Error as erro:
         raise ValueError(f"CSV inválido: {erro}") from None

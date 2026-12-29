@@ -75,9 +75,9 @@ tempestade importar medicoes.csv
 | `vento_dir` | graus de onde o vento vem | 0 a 360 |
 | `tempestade` | houve tempestade? | `sim` ou `não` |
 
-As colunas podem ser separadas por vírgula ou por ponto e vírgula. Com ponto e vírgula, os decimais podem usar vírgula, como nas planilhas em português. Repetir uma hora corrige o registro, sem duplicar. Se uma linha tiver erro, nada é gravado e a mensagem diz onde está o problema.
+As colunas podem ser separadas por ponto e vírgula, como nas planilhas em português, ou por vírgula. Os decimais aceitam ponto ou vírgula; se as colunas usam vírgula, prefira o ponto. Repetir uma hora corrige o registro, sem duplicar. Se uma linha tiver erro, nada é gravado e a mensagem diz onde está o problema.
 
-Para tirar os dados: `tempestade exportar medicoes.csv`. Para apagá-los: `tempestade apagar-medicoes`.
+Para tirar os dados: `tempestade exportar medicoes.csv`. Para apagar as medições do lugar monitorado: `tempestade apagar-medicoes --sim`. Para apagar tudo o que o painel gravou: `tempestade apagar-tudo --sim`.
 
 ### Abrir em outros aparelhos da casa
 

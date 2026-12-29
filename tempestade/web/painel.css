@@ -599,6 +599,7 @@ button[aria-pressed=true], .bases button[aria-pressed=true] {
 }
 @keyframes pulso { from { opacity: .9; transform: scale(.6) } to { opacity: 0; transform: scale(2) } }
 .alvo span {
+  white-space: nowrap;
   position: absolute;
   left: 22px;
   top: -10px;

@@ -53,7 +53,7 @@ function iniciarMedicoes() {
   $("importar-csv").onclick = () => arquivo.click();
   arquivo.onchange = async () => {
     const [escolhido] = arquivo.files;
-    if (escolhido) await gravar(await escolhido.text(), "text/csv");
+    if (escolhido) await gravar(escolhido, "text/csv");
     arquivo.value = "";
   };
   return {atualizar};

@@ -13,6 +13,7 @@ from . import VERSAO
 from .medicoes import CAMPOS
 
 PORTA = int(os.environ.get("TEMPESTADE_PORTA", "8080"))
+_http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # O painel é local.
 URL = os.environ.get("TEMPESTADE_URL", f"http://127.0.0.1:{PORTA}").rstrip("/")
 
 
@@ -30,7 +31,7 @@ def _pedir(caminho, corpo=None, tipo="application/json", metodo=None):
         corpo = json.dumps(corpo).encode()
     pedido = urllib.request.Request(URL + caminho, corpo, {"Content-Type": tipo}, method=metodo)
     try:
-        with urllib.request.urlopen(pedido, timeout=60) as resposta:
+        with _http.open(pedido, timeout=60) as resposta:
             return resposta.read().decode()
     except urllib.error.HTTPError as erro:
         try:
@@ -99,6 +100,13 @@ def apagar_medicoes(args):
     print(json.loads(_pedir("/api/medicoes", metodo="DELETE"))["apagadas"], "medições apagadas.")
 
 
+def apagar_tudo(args):
+    if not args.sim:
+        sys.exit("Isto apaga todos os lugares, as previsões, as observações e as medições. Repita com --sim para confirmar.")
+    _pedir("/api/tudo", metodo="DELETE")
+    print("Tudo apagado. O painel voltou para São Paulo.")
+
+
 def _argumentos():
     principal = argparse.ArgumentParser(prog="tempestade", description="Painel de risco de tempestade.")
     principal.add_argument("--version", action="version", version=VERSAO)
@@ -129,8 +137,11 @@ def _argumentos():
     c.add_argument("arquivo", type=Path)
     c = comando(exportar, "exportar", "Exporta as medições em CSV.")
     c.add_argument("arquivo", type=Path, nargs="?")
-    c = comando(apagar_medicoes, "apagar-medicoes", "Apaga as medições próprias do lugar monitorado.")
-    c.add_argument("--sim", action="store_true", help="confirma a exclusão")
+    for funcao, nome, ajuda in (
+        (apagar_medicoes, "apagar-medicoes", "Apaga as medições próprias do lugar monitorado."),
+        (apagar_tudo, "apagar-tudo", "Apaga tudo o que está no banco."),
+    ):
+        comando(funcao, nome, ajuda).add_argument("--sim", action="store_true", help="confirma a exclusão")
     return principal.parse_args()
 
 

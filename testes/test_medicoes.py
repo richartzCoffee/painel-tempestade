@@ -12,6 +12,9 @@ class Medicoes(unittest.TestCase):
                 self.assertEqual(medicoes.validar({"hora": hora, "umidade": "50"}, FUSO)["hora"], "2026-01-31T15:00")
         self.assertRegex(medicoes.validar({"umidade": 1}, FUSO)["hora"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d$")
 
+    def test_decimal_com_virgula(self):
+        self.assertEqual(medicoes.validar({"temperatura": "28,5"}, FUSO)["temperatura"], 28.5)
+
     def test_recusas(self):
         for dados, erro in (
             ([], "objeto"), ({}, "pelo menos um"), ({"hora": "ontem", "umidade": 1}, "hora inválida"),
