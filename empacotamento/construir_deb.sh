@@ -15,7 +15,11 @@ install -Dm644 empacotamento/tempestade.service "$raiz/usr/lib/systemd/system/te
 install -Dm644 empacotamento/tempestade.default "$raiz/etc/default/tempestade"
 install -Dm644 README.md "$raiz/usr/share/doc/tempestade/README.md"
 install -Dm644 -t "$raiz/usr/share/doc/tempestade/docs" docs/*.md
-install -Dm644 tempestade/web/leaflet-LICENSE.txt "$raiz/usr/share/doc/tempestade/copyright"
+install -Dm644 LICENSE "$raiz/usr/share/doc/tempestade/copyright"
+{
+    printf '\n---\nLeaflet (tempestade/web/leaflet.js e leaflet.css):\n\n'
+    cat tempestade/web/leaflet-LICENSE.txt
+} >> "$raiz/usr/share/doc/tempestade/copyright"
 for etapa in postinst prerm postrm; do
     install -Dm755 "empacotamento/$etapa" "$raiz/DEBIAN/$etapa"
 done

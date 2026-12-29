@@ -128,3 +128,7 @@ Depois, reinicie com `sudo systemctl restart tempestade` e acesse `http://IP-DO-
 | [Esri](https://www.esri.com/) | mapa de fundo |
 
 Cada fonte tem as próprias condições de uso, e algumas limitam o uso comercial. Confira antes de usar o painel num produto. O mapa usa o [Leaflet](https://leafletjs.com/), sob a [licença BSD](tempestade/web/leaflet-LICENSE.txt).
+
+## Licença
+
+O código está sob a [licença MIT](LICENSE): pode usar, mudar e distribuir, mantendo o aviso de autoria. A licença não cobre o Leaflet nem os dados das fontes, que seguem as condições acima.
