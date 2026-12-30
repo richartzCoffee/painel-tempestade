@@ -4,15 +4,18 @@ O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página
 
 ```
  fontes externas ──► fontes/*.py ──► consulta.py ──► servidor.py ──► navegador
-                     (cache e limites     │                              │
-                      em rede.py)         │                              └─► radar, satélite e mapa,
-                           │              │                                  direto das fontes
-                           ▼              ▼
-                      coletor.py ────► banco.py (SQLite)
+                     (cache e limites     │                 ▲
+                      em rede.py)         │                 │
+                           │              ▼                 │
+                      coletor.py ────► banco.py (SQLite)    │
+                                                            │
+ radar, satélite e mapa ──► mosaicos.py (pasta mapa/) ──────┘
 ```
 
-- **O navegador pede, o servidor consulta.** Cada resposta de fonte fica em cache na memória. Vários aparelhos abertos não multiplicam as consultas.
-- **O coletor grava.** Uma thread guarda no banco a previsão a cada hora e a observação a cada 15 minutos, só do lugar monitorado. Após uma falha, tenta de novo em 1 minuto e dobra a espera até 30.
+- **O navegador só fala com o servidor do painel.** Cada resposta de fonte fica em cache na memória, e cada imagem do mapa, em disco. Vários aparelhos abertos não multiplicam as consultas.
+- **Uma região por vez.** Ela fica no banco e vale para todos os aparelhos. Imagens a mais de 500 km dela são recusadas, e a troca apaga as da região anterior.
+- **Os limites das fontes são respeitados.** `mosaicos.py` espera a vez antes de passar do limite por minuto.
+- **O coletor grava.** Uma thread guarda no banco a previsão a cada hora e a observação a cada 15 minutos, só da região configurada, e procura alertas da Defesa Civil a cada 15 minutos. Após uma falha, tenta de novo em 1 minuto e dobra a espera até 30.
 - **Uma fonte fora do ar não derruba as outras.** Cada uma informa a própria falha, e o painel mantém o último dado válido por até 6 horas, sempre com a hora dele.
 
 ## Servidor
@@ -22,8 +25,10 @@ O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página
 | `tempestade/risco.py` | cálculo e explicação do índice, sem rede nem banco |
 | `tempestade/rede.py` | download com limites, validação de JSON e cache |
 | `tempestade/fontes/` | um módulo por fonte externa |
-| `tempestade/consulta.py` | reúne as fontes para um ponto |
-| `tempestade/coletor.py` | coleta periódica do lugar monitorado |
+| `tempestade/mosaicos.py` | imagens do mapa: download, limite por fonte e cópia em disco |
+| `tempestade/consulta.py` | reúne as fontes para a região |
+| `tempestade/coletor.py` | coleta periódica e limpeza |
+| `tempestade/retencao.py` | limites de espaço e de tempo do histórico |
 | `tempestade/medicoes.py` | validação das medições e leitura de CSV |
 | `tempestade/banco.py` | esquema, migrações e consultas SQL |
 | `tempestade/servidor.py` | HTTP e regras da API |
@@ -36,11 +41,12 @@ Os arquivos de `tempestade/web/` são scripts clássicos, carregados na ordem de
 | Arquivo | Responsabilidade |
 |---|---|
 | `base.js` | funções comuns |
-| `lugar.js`, `escolha.js` | lugar exibido e janela de busca |
+| `lugar.js`, `escolha.js` | região e janela de busca |
 | `ajuda.js`, `fontes.js` | textos dos botões "i" e janela Fontes |
 | `risco.js`, `previsao.js` | medidor, picos por dia e curva de 48 horas |
 | `imagens.js`, `mapa.js` | radar, satélite e mapa |
-| `observacoes.js`, `medicoes.js` | aeroporto, avisos, histórico e medições próprias |
+| `observacoes.js`, `medicoes.js` | aeroporto, alertas, histórico e medições próprias |
+| `admin.js` | janela Administração |
 | `painel.js` | início da página e atualização automática |
 
 A atualização automática tem um relógio só, em `iniciarAtualizacao()`. Ele também busca na virada da hora, repete em 1 minuto depois de uma falha e espera enquanto a aba está escondida.
@@ -79,4 +85,4 @@ Para publicar uma versão: mude `VERSAO` em `tempestade/__init__.py` e o nome do
 1. Crie um módulo em `tempestade/fontes/` com uma função que devolva `(dados, defasado)`, usando `Cache` e `baixar_json`.
 2. Chame a função em `consulta.lugar()`.
 3. Descreva a fonte no `catalogo` de `web/fontes.js` e em [PRIVACIDADE.md](PRIVACIDADE.md).
-4. Se o navegador baixar algo direto dela, libere o endereço em `SEGURANCA`, no `servidor.py`.
+4. Se ela fornecer imagens para o mapa, inclua a camada em `mosaicos.py`. O navegador não pode acessar outros endereços (`SEGURANCA`, no `servidor.py`).

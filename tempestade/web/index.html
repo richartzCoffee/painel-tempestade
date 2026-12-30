@@ -21,6 +21,7 @@
   <script defer src="/mapa.js"></script>
   <script defer src="/observacoes.js"></script>
   <script defer src="/medicoes.js"></script>
+  <script defer src="/admin.js"></script>
   <script defer src="/painel.js"></script>
 </head>
 <body>
@@ -58,6 +59,7 @@
     <symbol id="i-antena" viewBox="0 0 24 24"><circle cx="12" cy="9" r="2"/><path d="M8 5a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 2a10 10 0 0 0 0 14M19 2a10 10 0 0 1 0 14M12 11 8 22m4-11 4 11m-6-4h4"/></symbol>
     <symbol id="i-aviao" viewBox="0 0 24 24"><path d="M10 9V5q2-7 4 0v4l8 6v2l-8-3v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 3v-2Z"/></symbol>
     <symbol id="i-fontes" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 6h9m5 0h2M4 12h2m5 0h9M4 18h7m5 0h4"/><circle cx="15.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="13.5" cy="18" r="2.5"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m-1-9H4v15h15v-5"/></symbol>
     <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
@@ -80,6 +82,7 @@
           <svg class="icone"><use href="#i-recarregar"/></svg>
         </button>
         <button type="button" id="abrir-fontes" aria-haspopup="dialog" aria-controls="fontes"><svg class="icone" aria-hidden="true"><use href="#i-fontes"/></svg>Fontes</button>
+        <button type="button" class="quadrado" id="abrir-admin" title="Administração" aria-label="Administração" aria-haspopup="dialog" aria-controls="admin"><svg class="icone"><use href="#i-ajustes"/></svg></button>
       </div>
       <div class="relogio"><time id="relogio" aria-label="Hora local">--:--:--</time><span id="data"></span></div>
     </div>
@@ -94,12 +97,32 @@
     <ul id="lista-fontes"></ul>
   </dialog>
 
-  <dialog id="escolha" aria-labelledby="titulo-escolha">
+  <dialog id="admin" class="janela" aria-labelledby="titulo-admin">
     <div class="cabecalho">
-      <h2 id="titulo-escolha"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg>Escolher lugar</h2>
+      <h2 id="titulo-admin"><svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg>Administração</h2>
+      <button type="button" class="quadrado" id="fechar-admin" aria-label="Fechar administração"><svg class="icone"><use href="#i-fechar"/></svg></button>
+    </div>
+    <form id="form-admin" class="corpo-janela">
+      <label class="linha-marca"><input type="checkbox" name="guardar"> Guardar o histórico de previsões e observações</label>
+      <label>Limite de espaço, em MB <input type="number" name="limite_mb" step="1" required></label>
+      <label>Limite de tempo, em dias <input type="number" name="limite_dias" step="1" required></label>
+      <p class="nota-lugar">Ao passar de um dos limites, o painel apaga primeiro o que for mais antigo. As suas medições próprias nunca são apagadas sozinhas.</p>
+      <table id="uso-admin"></table>
+      <div class="acoes-lugar">
+        <button type="submit">Salvar</button>
+        <button type="button" id="apagar-historico">Apagar o histórico agora</button>
+      </div>
+      <p id="estado-admin" role="status"></p>
+      <p class="nota-lugar">Esta tela não tem senha: quem abre o painel na sua rede pode mudar estas opções.</p>
+    </form>
+  </dialog>
+
+  <dialog id="escolha" class="janela" aria-labelledby="titulo-escolha">
+    <div class="cabecalho">
+      <h2 id="titulo-escolha"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg>Trocar de região</h2>
       <button type="button" class="quadrado" id="fechar-escolha" aria-label="Fechar"><svg class="icone"><use href="#i-fechar"/></svg></button>
     </div>
-    <div class="corpo-escolha">
+    <div class="corpo-janela">
       <label for="busca-lugar">Cidade do Brasil ou do mundo</label>
       <input id="busca-lugar" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Ex.: São Paulo, Manaus, Lisboa"
         role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="sugestoes" aria-describedby="estado-busca">
@@ -107,13 +130,12 @@
       <p id="estado-busca" role="status"></p>
       <div class="acoes-lugar">
         <button type="button" id="usar-ponto"><svg class="icone" aria-hidden="true"><use href="#i-centro"/></svg>Usar um ponto do mapa</button>
-        <button type="button" id="padrao-escolha" hidden><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg><span>Voltar para <span data-nome-monitorado></span></span></button>
       </div>
       <div id="bloco-recentes" hidden>
         <h3>Recentes</h3>
         <ul id="recentes"></ul>
       </div>
-      <p class="nota-lugar">A escolha vale só neste aparelho. A coleta de <span data-nome-monitorado></span> continua.</p>
+      <p class="nota-lugar">A região vale para todos os aparelhos que usam este painel. O servidor busca e guarda dados só dela, e o histórico das outras fica no banco.</p>
     </div>
   </dialog>
 
@@ -129,16 +151,10 @@
         <option value="0">desligado</option>
       </select>
     </div>
-    <div id="outro-lugar" hidden>
-      <span>Você está vendo <strong id="nome-outro"></strong></span>
-      <button type="button" id="monitorar"><svg class="icone" aria-hidden="true"><use href="#i-antena"/></svg>Monitorar este lugar</button>
-      <button type="button" id="voltar-padrao"><svg class="icone" aria-hidden="true"><use href="#i-local"/></svg><span>Voltar para <span data-nome-monitorado></span></span></button>
-    </div>
     <div id="avisos" role="status">
       <p id="conexao" hidden></p>
       <p id="defasagem" hidden></p>
       <p id="falha-fontes" hidden></p>
-      <p id="falha-monitorar" hidden></p>
     </div>
     <div id="boletins" aria-live="polite" aria-relevant="additions text">
       <div id="inmet"></div>

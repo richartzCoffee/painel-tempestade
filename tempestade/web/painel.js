@@ -29,21 +29,9 @@ function verificarEstado() {
   fontes.revisar();
 }
 
-function aprenderFuso(nome) {
-  if (nome === lugar.fuso || !fusoValido(nome)) return;
-  lugar.fuso = nome;
-  usarFuso(nome);
-  minutoAnterior = null;
-  painelMapa?.remarcar();
-  if (!lugar.monitorado) gravarLugar(lugar);
-  $("emergencia").hidden = !noBrasil();
-  $("emergencia-exterior").hidden = noBrasil();
-}
-
 function receberPrevisao(dados) {
   if (dados.fuso) {
     desvioMs = dados.desvio_utc_s * 1000;
-    aprenderFuso(dados.fuso);
     coleta = instanteDoLugar(dados.atualizado);
     ultimasHoras = dados.horas;
   } else {
@@ -62,8 +50,10 @@ function receberPrevisao(dados) {
 // Devolve quanto esperar para repetir antes do intervalo normal, ou null.
 async function buscarLugar() {
   try {
-    const dados = await obter(`/api/lugar?lat=${lugar.lat}&lon=${lugar.lon}`, {}, 45000);
+    const dados = await obter("/api/lugar", {}, 45000);
     desconectado = false;
+    // Outro aparelho trocou a região. Recarregar evita misturar os dados das duas.
+    if (!mesmoLugar(dados.local, lugar)) return location.reload();
     receberPrevisao(dados);
     observacoes.receber(dados);
     if (Object.values(dados.fontes).some(f => f.pendente)) return ESPERA_PENDENTE;
@@ -119,7 +109,8 @@ function iniciarAtualizacao() {
     await Promise.allSettled([mapa, observacoes.atualizarHistorico(), medicoes.atualizar()]);
     if (!desconectado) ultima = Date.now();
     buscando = botao.disabled = false;
-    agendar(espera);
+    // Uma imagem que faltou, por exemplo pelo limite da fonte, é pedida de novo logo.
+    agendar(espera ?? (falhas.size ? ESPERA_FALHA : null));
     verificarEstado();
     mostrar();
   }
@@ -170,6 +161,7 @@ const observacoes = iniciarObservacoes();
 const medicoes = iniciarMedicoes();
 const atualizacao = iniciarAtualizacao();
 iniciarEscolha();
+iniciarAdmin();
 
 window.addEventListener("offline", verificarEstado);
 window.addEventListener("online", () => atualizacao.buscar());

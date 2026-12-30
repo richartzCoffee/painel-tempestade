@@ -70,9 +70,9 @@ def local(args):
             print("→" if i == args.opcao else " ", f"{i}. {_descrever(cidade)}")
         escolhido = cidades[args.opcao - 1]
     else:
-        print("Monitorando", _descrever(json.loads(_pedir("/api/local"))))
+        print("Região:", _descrever(json.loads(_pedir("/api/local"))))
         return
-    print("Monitorando", _descrever(json.loads(_pedir("/api/local", escolhido))))
+    print("Região:", _descrever(json.loads(_pedir("/api/local", escolhido))))
 
 
 def medicao(args):
@@ -96,7 +96,7 @@ def exportar(args):
 
 def apagar_medicoes(args):
     if not args.sim:
-        sys.exit("Isto apaga todas as medições próprias do lugar monitorado. Repita com --sim para confirmar.")
+        sys.exit("Isto apaga todas as medições próprias da região configurada. Repita com --sim para confirmar.")
     print(json.loads(_pedir("/api/medicoes", metodo="DELETE"))["apagadas"], "medições apagadas.")
 
 
@@ -122,7 +122,7 @@ def _argumentos():
     c.add_argument("--porta", type=int, default=PORTA)
     c.add_argument("--dados", type=Path, help="pasta do banco SQLite")
 
-    c = comando(local, "local", "Mostra ou troca o lugar monitorado.")
+    c = comando(local, "local", "Mostra ou troca a região configurada.")
     c.add_argument("cidade", nargs="?", help='nome para buscar, por exemplo "São Paulo"')
     c.add_argument("--opcao", type=int, default=1, help="número do resultado da busca (padrão: 1)")
     c.add_argument("--lat", type=float)
@@ -138,7 +138,7 @@ def _argumentos():
     c = comando(exportar, "exportar", "Exporta as medições em CSV.")
     c.add_argument("arquivo", type=Path, nargs="?")
     for funcao, nome, ajuda in (
-        (apagar_medicoes, "apagar-medicoes", "Apaga as medições próprias do lugar monitorado."),
+        (apagar_medicoes, "apagar-medicoes", "Apaga as medições próprias da região configurada."),
         (apagar_tudo, "apagar-tudo", "Apaga tudo o que está no banco."),
     ):
         comando(funcao, nome, ajuda).add_argument("--sim", action="store_true", help="confirma a exclusão")

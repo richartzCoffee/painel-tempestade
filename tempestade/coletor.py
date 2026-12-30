@@ -4,7 +4,7 @@ import sqlite3
 import threading
 import time
 
-from .fontes import metar, openmeteo
+from .fontes import defesacivil, inmet, metar, openmeteo
 from .rede import FonteIndisponivel
 
 ESPERA_MINIMA = 60
@@ -14,7 +14,8 @@ ESPERA_MAXIMA = 1800
 class Coletor:
     def __init__(self, banco):
         self.banco = banco
-        self._tarefas = {"previsão": (self._previsao, 3600), "observação": (self._observacao, 900)}
+        self._tarefas = {"previsão": (self._previsao, 3600), "observação": (self._observacao, 900),
+                         "limpeza": (self._limpeza, 3600), "alertas": (self._alertas, 900)}
         self._acordar = threading.Event()
         self._reiniciar(None)
 
@@ -60,13 +61,24 @@ class Coletor:
             self._proxima[nome] = time.monotonic() + espera
         return max(1, min(self._proxima.values()) - time.monotonic())
 
+    def _limpeza(self, _):
+        self.banco.retencao.limpar()
+
     def _previsao(self, local):
+        if not self.banco.retencao.configuracao()["guardar"]:
+            return
         previsao, defasada = openmeteo.previsao(local["lat"], local["lon"])
         if defasada:
             raise FonteIndisponivel("a fonte não respondeu")
         self.banco.gravar_previsao(local["id"], previsao)
 
+    def _alertas(self, local):
+        if inmet.cobre(local["lat"], local["lon"]):
+            defesacivil.atualizar(local["lat"], local["lon"])
+
     def _observacao(self, local):
+        if not self.banco.retencao.configuracao()["guardar"]:
+            return
         boletim, defasado = metar.aeroporto(local["lat"], local["lon"])
         if defasado:
             raise FonteIndisponivel("a fonte não respondeu")

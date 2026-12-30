@@ -9,7 +9,7 @@ O painel cria o banco SQLite sozinho, na primeira vez que liga, e o atualiza qua
 
 ## Tabelas
 
-**`local`**: lugares que já foram monitorados. Só um tem `monitorado = 1`.
+**`local`**: regiões que já foram configuradas. Só uma, a atual, tem `monitorado = 1`.
 
 **`previsao`**: o que o modelo previu e o índice calculado. A chave é o lugar, o momento da coleta (`coletado`) e a hora prevista (`hora`), os dois em hora local. Das coletas com mais de 2 dias ficam só as primeiras 24 horas previstas. As outras colunas têm os nomes do Open-Meteo.
 
@@ -17,7 +17,13 @@ O painel cria o banco SQLite sozinho, na primeira vez que liga, e o atualiza qua
 
 **`medicao`**: as suas medições, uma por lugar e hora local. As colunas são as do CSV descrito no [README](../README.md#registrar-as-suas-medições).
 
+**`configuracao`**: as opções da janela Administração (`guardar`, `limite_mb` e `limite_dias`). Uma opção ausente vale o padrão.
+
 **`comparacao`** (visão): cada medição ao lado da última previsão feita antes dela.
+
+## Limites
+
+A cada hora, o painel apaga previsões e observações acima do limite de tempo. Se o espaço também passar do limite, apaga as mais antigas até caber. A tabela `medicao` nunca é apagada sozinha. As imagens do mapa ficam fora do banco, na pasta `mapa`, e usam no máximo 40% do limite de espaço, até 300 MB.
 
 ## Colocar dados
 

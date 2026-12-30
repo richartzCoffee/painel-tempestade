@@ -10,10 +10,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import VERSAO, consulta, medicoes
+from . import VERSAO, consulta, medicoes, retencao
 from .banco import Banco
 from .coletor import Coletor
 from .fontes import openmeteo, satelite
+from .mosaicos import ForaDaRegiao, Mosaicos
 from .rede import FonteIndisponivel, agora_utc, texto, validar_coordenadas
 
 WEB = Path(__file__).with_name("web")
@@ -22,9 +23,7 @@ TAMANHO_MAXIMO = 2_000_000
 SEGURANCA = {
     "Content-Security-Policy": "; ".join((
         "default-src 'self'",
-        "img-src 'self' data: https://server.arcgisonline.com https://*.rainviewer.com"
-        " https://gibs.earthdata.nasa.gov",
-        "connect-src 'self' https://api.rainviewer.com",
+        "img-src 'self' data:",
         "style-src 'self' 'unsafe-inline'",  # O Leaflet posiciona as camadas com estilos.
         "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", "object-src 'none'")),
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -66,18 +65,42 @@ def validar_local(dados):
 class Aplicacao:
     """Regras da API, sem detalhes de HTTP."""
 
-    def __init__(self, banco, coletor):
+    def __init__(self, banco, coletor, mosaicos):
         self.banco = banco
         self.coletor = coletor
+        self.mosaicos = mosaicos
 
     def local(self):
         local = self.banco.local_monitorado()
         return {k: local[k] for k in ("nome", "regiao", "pais", "lat", "lon", "fuso")}
 
     def trocar_local(self, dados):
+        anterior = self.banco.local_monitorado()["id"]
         self.banco.monitorar(validar_local(dados))
-        self.coletor.acordar()
+        if self.banco.local_monitorado()["id"] != anterior:
+            self.mosaicos.limpar()
+            self.coletor.acordar()
         return self.local()
+
+    def admin(self):
+        guarda = self.banco.retencao
+        return {"configuracao": guarda.configuracao(), "limites": retencao.LIMITES,
+                "uso": {**guarda.uso(), "imagens_bytes": self.mosaicos.tamanho()}}
+
+    def configurar(self, dados):
+        self.banco.retencao.configurar(dados)
+        self.mosaicos.limite_bytes = retencao.espaco_imagens(dados["limite_mb"])
+        self.mosaicos.descartar()
+        self.banco.retencao.limpar()
+        return self.admin()
+
+    def apagar_historico(self):
+        self.banco.retencao.apagar_historico()
+        return self.admin()
+
+    def radar(self):
+        quadros, defasado = self.mosaicos.quadros_radar()
+        return {"quadros": quadros, "falhou": defasado}
 
     def historico(self):
         inicio = (agora_utc() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -99,9 +122,9 @@ class Aplicacao:
     def apagar_medicoes(self):
         return {"apagadas": self.banco.apagar_medicoes(self.banco.local_monitorado()["id"])}
 
-
     def apagar_tudo(self):
         self.banco.apagar_tudo()
+        self.mosaicos.limpar()
         self.coletor.acordar()
         return self.local()
 
@@ -125,6 +148,8 @@ class Pedido(BaseHTTPRequestHandler):
             self._conferir_host()
             caminho, _, consulta_url = self.path.partition("?")
             rota(caminho, urllib.parse.parse_qs(consulta_url, max_num_fields=5))
+        except ForaDaRegiao as erro:
+            self._json({"erro": str(erro)}, 404)
         except ErroHTTP as erro:
             self._json({"erro": str(erro)}, erro.codigo)
         except FonteIndisponivel as erro:
@@ -154,12 +179,6 @@ class Pedido(BaseHTTPRequestHandler):
         def parametro(nome):
             return parametros.get(nome, [""])[0]
 
-        def coordenada(nome):
-            try:
-                return float(parametro(nome))
-            except ValueError:
-                raise ValueError("Informe lat e lon como números.") from None
-
         if caminho == "/":
             # O lugar vai dentro da página. Num script ou JSON avulso, outro site poderia lê-lo.
             local = html.escape(json.dumps(app.local(), ensure_ascii=False))
@@ -170,9 +189,15 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/local":
             self._json(app.local())
         elif caminho == "/api/lugar":
-            self._json(consulta.lugar(app.banco, coordenada("lat"), coordenada("lon")))
+            self._json(consulta.lugar(app.banco))
         elif caminho == "/api/cidades":
             self._json({"cidades": openmeteo.buscar_cidades(parametro("q"))})
+        elif caminho.startswith("/mapa/"):
+            self._imagem(caminho)
+        elif caminho == "/api/admin":
+            self._json(app.admin())
+        elif caminho == "/api/radar":
+            self._json(app.radar())
         elif caminho == "/api/satelite":
             self._json(satelite.horarios(parametro("regiao")))
         elif caminho == "/api/historico":
@@ -184,10 +209,21 @@ class Pedido(BaseHTTPRequestHandler):
         else:
             raise ErroHTTP(404, "Não encontrado.")
 
+    def _imagem(self, caminho):
+        """/mapa/camada/momento/z/x/y"""
+        partes = caminho.split("/")[2:]
+        if len(partes) != 5 or not all(p.isascii() and p.isdecimal() and len(p) < 6 for p in partes[2:]):
+            raise ErroHTTP(404, "Não encontrado.")
+        app = self.server.aplicacao
+        corpo, tipo, validade = app.mosaicos.obter(app.local(), *partes[:2], *map(int, partes[2:]))
+        self._responder(corpo, tipo, cache=f"private, max-age={validade}")
+
     def _post(self, caminho, _):
         app = self.server.aplicacao
         if caminho == "/api/local":
             self._json(app.trocar_local(self._corpo_json()))
+        elif caminho == "/api/admin":
+            self._json(app.configurar(self._corpo_json()))
         elif caminho == "/api/medicoes":
             if self._tipo() == "text/csv":
                 itens = medicoes.ler_csv(medicoes.decodificar(self._corpo()))
@@ -202,6 +238,8 @@ class Pedido(BaseHTTPRequestHandler):
         app = self.server.aplicacao
         if caminho == "/api/medicoes":
             self._json(app.apagar_medicoes())
+        elif caminho == "/api/historico":
+            self._json(app.apagar_historico())
         elif caminho == "/api/tudo":
             self._json(app.apagar_tudo())
         else:
@@ -237,15 +275,18 @@ class Pedido(BaseHTTPRequestHandler):
         if isinstance(corpo, str):
             corpo = corpo.encode()
         self.send_response(codigo)
-        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Content-Type", tipo if tipo.startswith("image/") else tipo + "; charset=utf-8")
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", cache)
         if anexo:
             self.send_header("Content-Disposition", f'attachment; filename="{anexo}"')
         for nome, valor in SEGURANCA.items():
             self.send_header(nome, valor)
-        self.end_headers()
-        self.wfile.write(corpo)
+        try:
+            self.end_headers()
+            self.wfile.write(corpo)
+        except ConnectionError:
+            self.close_connection = True  # O aparelho saiu da página antes da resposta.
 
     def log_message(self, *args):
         """Não registra acessos: endereços IP e lugares consultados são dados pessoais."""
@@ -259,7 +300,9 @@ class Servidor(ThreadingHTTPServer):
         maquina = socket.gethostname().lower()
         self.nomes = {"localhost", maquina, maquina + ".local", *(n.lower() for n in nomes)}
         self.estaticos, self.pagina = carregar_estaticos()
-        self.aplicacao = Aplicacao(banco, Coletor(banco))
+        self.aplicacao = Aplicacao(banco, Coletor(banco), Mosaicos(
+            banco.caminho.parent / "mapa",
+            retencao.espaco_imagens(banco.retencao.configuracao()["limite_mb"])))
 
     def handle_error(self, request, client_address):
         """Uma conexão cortada não é registrada: o padrão escreveria o IP de quem acessa."""

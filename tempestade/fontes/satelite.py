@@ -1,4 +1,4 @@
-"""Horários das imagens de satélite na NASA GIBS. O navegador baixa as imagens."""
+"""Horários das imagens de satélite na NASA GIBS. As imagens vêm por mosaicos.py."""
 
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta

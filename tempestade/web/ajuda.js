@@ -34,6 +34,8 @@ const explicacoes = {
     "O painel busca novas informações sozinho no intervalo escolhido e troca a imagem do mapa quando há uma mais nova. Com a aba escondida, a busca espera você voltar. As fontes publicam imagens a cada 10 minutos, então intervalos muito curtos raramente trazem novidade."],
   inmet: ["Avisos do INMET",
     `São avisos oficiais para ${lugar.nome}, independentes do índice deste painel. Abra o aviso para consultar o período de validade, os riscos e as orientações.`],
+  defesacivil: ["Alertas da Defesa Civil",
+    `São alertas públicos das defesas civis municipais, estaduais e nacional cuja área inclui ${lugar.nome}. Eles podem chegar aqui com até 20 minutos de atraso: não substituem o alerta no celular. Em emergência, ligue 199 (Defesa Civil) ou 193 (Bombeiros).`],
   medicoes: ["Medições próprias",
     "Registre o que você mediu ou observou no local, com a data e a hora, ou importe um arquivo CSV. Repetir uma hora corrige o registro. Os dados ficam no banco deste painel, servem para calibração futura e não alteram o risco exibido."]
 };

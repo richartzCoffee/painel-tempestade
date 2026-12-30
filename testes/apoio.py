@@ -10,9 +10,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from tempestade import rede
-from tempestade.fontes import inmet, metar, openmeteo, satelite
+from tempestade import mosaicos, rede
+from tempestade.fontes import defesacivil, inmet, metar, openmeteo, satelite
 
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(20)
 AMOSTRAS = Path(__file__).with_name("amostras")
 
 
@@ -36,7 +37,7 @@ class SemRede(unittest.TestCase):
     def setUp(self):
         self.inicio = datetime(2026, 12, 29, 18, 45, 12, tzinfo=UTC)
         self.segundos = 0
-        for modulo in (rede, inmet, metar, openmeteo):
+        for modulo in (rede, defesacivil, inmet, metar, openmeteo):
             self.enterContext(patch.object(modulo, "agora_utc", self.agora))
         relogio = SimpleNamespace(monotonic=lambda: self.segundos)
         for modulo in (rede, metar):
@@ -46,7 +47,11 @@ class SemRede(unittest.TestCase):
             self.enterContext(patch.object(cache, "itens", OrderedDict()))
         self.enterContext(patch.object(rede, "_inicios", deque()))
         self.http = self.enterContext(patch.object(rede._http, "open"))
-        self.http.side_effect = AssertionError("Requisição inesperada")
+        self.imagens = self.enterContext(patch.object(mosaicos._http, "open"))
+        self.alertas = self.enterContext(patch.object(defesacivil._http, "open"))
+        for http in (self.http, self.imagens, self.alertas):
+            http.side_effect = AssertionError("Requisição inesperada")
+        self.enterContext(patch.dict(defesacivil._estado))
 
     def agora(self):
         return self.inicio + timedelta(seconds=self.segundos)

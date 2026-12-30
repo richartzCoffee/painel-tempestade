@@ -3,7 +3,6 @@
 // Medições próprias: formulário, importação de CSV e tabela das últimas.
 
 function iniciarMedicoes() {
-  if (!lugar.monitorado) return {atualizar() {}};
   const form = $("medicao");
   const arquivo = $("arquivo-csv");
   const resultado = $("resultado");

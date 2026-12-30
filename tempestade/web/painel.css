@@ -212,11 +212,11 @@ h2:not(#titulo-estacao) > .info { margin-left: -6px }
 .estado-fonte [data-estado=Atrasada] { color: var(--ambar) }
 .estado-fonte [data-estado=Falhou] { color: #ff869a }
 
-/* Escolha do lugar */
+/* Janelas de região e de administração */
 button.local { border: 0; border-left: 1px solid var(--borda); border-radius: 0; color: var(--texto); font-size: 17px; text-align: left }
 button.local:hover:not(:disabled) { background: none; color: var(--ciano) }
 button.local .seta { width: 15px; height: 15px; margin-left: 0 }
-#escolha {
+.janela {
   width: min(520px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   margin: clamp(12px, 9vh, 90px) auto auto;
@@ -228,9 +228,9 @@ button.local .seta { width: 15px; height: 15px; margin-left: 0 }
   border-radius: 8px;
   box-shadow: 0 12px 50px #000a;
 }
-#escolha::backdrop { background: #020713bc }
-.corpo-escolha { padding: 16px 20px 18px }
-.corpo-escolha label { display: block; font-weight: 600; margin-bottom: 6px }
+.janela::backdrop { background: #020713bc }
+.corpo-janela { padding: 16px 20px 18px }
+.corpo-janela label { display: block; font-weight: 600; margin-bottom: 6px }
 #busca-lugar {
   width: 100%;
   min-height: 42px;
@@ -241,6 +241,25 @@ button.local .seta { width: 15px; height: 15px; margin-left: 0 }
   border: 1px solid var(--borda);
   border-radius: 5px;
 }
+#form-admin { display: block }
+#form-admin input[type=number] {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin: 5px 0 14px;
+  padding: 8px 12px;
+  color: var(--texto);
+  background: #0e1d30;
+  border: 1px solid var(--borda);
+  border-radius: 5px;
+}
+#form-admin .linha-marca { display: flex; align-items: center; gap: 9px; margin-bottom: 14px }
+.linha-marca input { flex: none; width: 18px; height: 18px; accent-color: var(--ciano) }
+#uso-admin { min-width: 0; margin: 14px 0 16px }
+#uso-admin :is(th, td) { white-space: normal }
+#uso-admin :is(th, td):first-child { text-align: left; overflow-wrap: anywhere }
+#uso-admin td { white-space: nowrap }
+#estado-admin { min-height: 21px; color: var(--suave); font-size: 14px }
 #sugestoes, #recentes { list-style: none; margin: 6px 0 0; padding: 0 }
 #sugestoes { max-height: 320px; overflow: auto; border: 1px solid var(--borda); border-radius: 5px }
 #sugestoes li, #recentes button {
@@ -263,7 +282,7 @@ button.local .seta { width: 15px; height: 15px; margin-left: 0 }
 #recentes strong { color: var(--texto) }
 #estado-busca { min-height: 21px; margin: 7px 0; color: var(--suave); font-size: 14px }
 .acoes-lugar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
-.acoes-lugar button, #voltar-padrao, #monitorar, #mira button {
+.acoes-lugar button, #mira button {
   gap: 7px;
   min-height: 38px;
   padding: 6px 12px;
@@ -271,7 +290,7 @@ button.local .seta { width: 15px; height: 15px; margin-left: 0 }
   border-color: #31778a;
   background: #102735;
 }
-.acoes-lugar .icone, #outro-lugar button .icone { width: 17px; height: 17px }
+.acoes-lugar .icone { width: 17px; height: 17px }
 .nota-lugar { margin-top: 12px; color: var(--suave); font-size: 13px }
 .automatica {
   display: flex;
@@ -286,17 +305,6 @@ button.local .seta { width: 15px; height: 15px; margin-left: 0 }
 .automatica select { padding: 3px 6px; color: var(--texto); background: var(--ficha); border: 1px solid var(--borda); border-radius: 5px }
 .acoes-medicoes { display: flex; align-items: center; gap: 16px; margin-block: 14px }
 .acoes-medicoes button { padding: 8px 14px; border-color: var(--borda) }
-#outro-lugar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 8px 14px;
-  border-left: 3px solid var(--ciano);
-  background: #0e2233;
-  overflow-wrap: anywhere;
-}
 #mira {
   position: absolute;
   z-index: 1100;

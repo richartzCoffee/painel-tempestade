@@ -12,6 +12,10 @@ const catalogo = {
     nome: "INMET", url: "https://avisos.inmet.gov.br/", tipo: "Previsto",
     descricao: `Avisos oficiais para ${lugar.nome}, consultados no máximo a cada 15 min. O INMET cobre só o Brasil.`, limite: 30
   },
+  defesacivil: {
+    nome: "Defesa Civil", url: "https://www.gov.br/mdr/pt-br/assuntos/protecao-e-defesa-civil", tipo: "Previsto",
+    descricao: `Alertas das defesas civis que incluem ${lugar.nome}, consultados a cada 15 min no canal público nacional (IDAP).`, limite: 30
+  },
   metar: {
     nome: "Aeroporto mais próximo (METAR)", url: "https://aviationweather.gov/data/api/", tipo: "Medido",
     descricao: "O boletim METAR é divulgado publicamente e normalmente é feito a cada hora. O painel consulta a API aberta e sem chave do Aviation Weather Center da NOAA (EUA). A API não é do aeroporto.",
@@ -47,7 +51,7 @@ function iniciarFontes() {
     link.rel = "noopener";
     link.append(icone("link"));
     cab.append(link);
-    if (id === "inmet") cab.append(botaoInfo("inmet"));
+    if (explicacoes[id]) cab.append(botaoInfo(id));
     const tipo = elemento("span", fonte.tipo.toUpperCase(), "tipo-fonte");
     cab.append(tipo);
     const rodape = elemento("div", null, "estado-fonte");

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .medicoes import CAMPOS
+from .retencao import Retencao
 from .risco import VARIAVEIS
 
 LOCAL_INICIAL = {"nome": "São Paulo", "regiao": "São Paulo, Brasil", "pais": "BR",
@@ -60,6 +61,7 @@ MIGRACOES = (
      AND p.coletado = (SELECT max(coletado) FROM previsao
                        WHERE local_id = p.local_id AND hora = p.hora AND coletado <= m.hora || ':59');
     """,
+    "CREATE TABLE configuracao (chave TEXT PRIMARY KEY, valor INTEGER NOT NULL) WITHOUT ROWID;",
 )
 
 
@@ -73,6 +75,7 @@ class Banco:
         self._migrar()
         if self.local_monitorado() is None:
             self.monitorar(LOCAL_INICIAL)
+        self.retencao = Retencao(self.caminho, {"previsao": "coletado", "observacao": "hora_utc"})
 
     def _conectar(self):
         con = sqlite3.connect(self.caminho, timeout=15)

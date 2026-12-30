@@ -9,11 +9,11 @@ from unittest.mock import patch
 
 from tempestade import coletor, consulta
 from tempestade.banco import Banco
-from tempestade.fontes import inmet, metar, openmeteo
+from tempestade.fontes import defesacivil, inmet, metar, openmeteo
 from tempestade.rede import FonteIndisponivel
 from tempestade.servidor import Servidor
 
-from .apoio import SemRede, amostra
+from .apoio import PNG, Resposta, SemRede, amostra
 
 BOLETIM = {"codigo": "TEST", "hora_utc": "2026-12-29T18:00:00Z", "temperatura": 20, "umidade": 50, "pressao": 1010,
            "vento_kmh": 5, "vento_dir": 90, "rajada_kmh": None, "trovoada": False, "trovoada_recente": False,
@@ -42,7 +42,7 @@ class API(ComBanco):
         con.request(metodo, caminho, corpo and (corpo.encode() if isinstance(corpo, str) else corpo),
                     {"Content-Type": tipo, "Host": host})
         resposta = con.getresponse()
-        texto = resposta.read().decode()
+        texto = resposta.read().decode(errors="replace")
         json_ = resposta.headers.get_content_type() == "application/json"
         return resposta.status, json.loads(texto) if json_ else texto
 
@@ -115,21 +115,57 @@ class API(ComBanco):
             with self.subTest(ruim=ruim):
                 self.assertEqual(self.pedir("POST", "/api/local", ruim)[0], 400)
 
+    def test_trocar_de_regiao_descarta_as_imagens(self):
+        pasta = self.servidor.aplicacao.mosaicos.pasta
+        (pasta / "radar").mkdir(parents=True)
+        atual = self.pedir("GET", "/api/local")[1]
+        self.assertEqual(self.pedir("POST", "/api/local", atual)[0], 200)
+        self.assertTrue(pasta.exists())  # É a mesma região.
+        self.pedir("POST", "/api/local", {"nome": "Manaus", "lat": -3.1, "lon": -60.02, "fuso": "America/Manaus"})
+        self.assertFalse(pasta.exists())
+
+    def test_imagens_do_mapa(self):
+        self.imagens.side_effect = lambda *a, **k: Resposta(PNG)
+        self.assertEqual(self.pedir("GET", "/mapa/escuro/atual/7/47/72")[0], 200)
+        self.assertEqual(self.pedir("GET", "/mapa/escuro/atual/7/47/72")[0], 200)
+        self.assertEqual(self.imagens.call_count, 1)
+        for ruim in ("escuro/atual/7/90/72", "escuro/../7/47/72", "x/atual/7/47/72", "escuro/atual/14/1/1",
+                     "escuro/atual/-1/0/0", "escuro/atual/7/47", "radar/%2e%2e/7/47/72"):
+            self.assertEqual(self.pedir("GET", "/mapa/" + ruim)[0], 404, ruim)
+        self.assertEqual(self.imagens.call_count, 1)
+
+    def test_administracao(self):
+        self.banco.gravar_observacao(1, BOLETIM)
+        self.pedir("POST", "/api/medicoes", {"umidade": 1})
+        dados = self.pedir("GET", "/api/admin")[1]
+        self.assertEqual((dados["configuracao"]["guardar"], dados["uso"]["registros"]), (True, 1))
+        nova = {"guardar": False, "limite_mb": 50, "limite_dias": 30}
+        codigo, dados = self.pedir("POST", "/api/admin", nova)
+        self.assertEqual((codigo, dados["configuracao"]), (200, nova))
+        self.assertEqual(self.servidor.aplicacao.mosaicos.limite_bytes, 20_000_000)
+        for ruim in ({}, {**nova, "limite_mb": 1}, {**nova, "limite_dias": "30"}, {**nova, "guardar": 1},
+                     {**nova, "limite_mb": True}, {**nova, "outro": 1}):
+            self.assertEqual(self.pedir("POST", "/api/admin", ruim)[0], 400, ruim)
+        self.assertEqual(self.pedir("DELETE", "/api/historico")[1]["uso"]["registros"], 0)
+        self.assertEqual(self.pedir("GET", "/api/medicoes")[1]["total"], 1)
+
     def test_fonte_fora_do_ar(self):
         self.http.side_effect = TimeoutError()
         self.assertEqual(self.pedir("GET", "/api/cidades?q=lisboa")[0], 503)
-        self.assertEqual(self.pedir("GET", "/api/lugar?lat=x&lon=1")[0], 400)
 
 
 class Consulta(ComBanco):
     def test_uma_fonte_nao_derruba_as_outras(self):
+        self.banco.monitorar({"nome": "Tóquio", "regiao": "", "pais": "JP", "lat": 35.69, "lon": 139.69,
+                              "fuso": "Asia/Tokyo"})
         self.responder(amostra("previsao_toquio"))
         with (patch.object(metar, "aeroporto", side_effect=FonteIndisponivel("fora")),
               patch.object(inmet, "avisos") as avisos):
-            dados = consulta.lugar(self.banco, 35.69, 139.69)
+            dados = consulta.lugar(self.banco)
         avisos.assert_not_called()  # Fora do Brasil.
         self.assertEqual(len(dados["horas"]), 72)
         self.assertEqual(dados["fontes"]["metar"]["erro"], "fora")
+        self.assertNotIn("defesacivil", dados["fontes"])
 
     def test_previsao_guardada_no_banco(self):
         self.responder({**amostra("previsao_toquio"), "timezone": "America/Sao_Paulo", "utc_offset_seconds": -10800})
@@ -139,11 +175,10 @@ class Consulta(ComBanco):
         self.http.side_effect = TimeoutError()
         with (patch.object(metar, "aeroporto", return_value=(None, False)),
               patch.object(inmet, "avisos", side_effect=FonteIndisponivel("fora"))):
-            dados = consulta.lugar(self.banco, local["lat"], local["lon"])
-            outro = consulta.lugar(self.banco, 10, 10)
+            dados = consulta.lugar(self.banco)
         self.assertEqual(dados["horas"][0]["hora"], "2026-12-30T00:00")
         self.assertTrue(dados["fontes"]["previsao"]["erro"])
-        self.assertEqual(outro["horas"], [])
+        self.assertTrue(dados["fontes"]["defesacivil"]["pendente"])
 
 
 class Coleta(ComBanco):
@@ -151,6 +186,7 @@ class Coleta(ComBanco):
         super().setUp()
         self.enterContext(patch.object(coletor, "time", metar.time))
         self.enterContext(patch("builtins.print"))
+        self.enterContext(patch.object(defesacivil, "atualizar"))
         self.coletor = coletor.Coletor(self.banco)
 
     def test_grava_e_respeita_os_intervalos(self):
@@ -166,6 +202,11 @@ class Coleta(ComBanco):
         self.assertEqual(len(self.banco.observacoes_desde(1, "2026-12-29T00:00:00Z")), 1)
         self.assertTrue(self.banco.ultima_previsao(1)[1])
 
+    def test_nao_guarda_quando_desligado(self):
+        self.banco.retencao.configurar({"guardar": False, "limite_mb": 50, "limite_dias": 30})
+        self.coletor.rodada()  # Qualquer requisição faria o teste falhar.
+        self.assertEqual(self.banco.retencao.uso()["registros"], 0)
+
     def test_espera_dobra_ate_meia_hora(self):
         with patch.object(metar, "aeroporto", side_effect=FonteIndisponivel("fora")):
             with patch.object(openmeteo, "previsao", side_effect=FonteIndisponivel("fora")):
@@ -173,4 +214,8 @@ class Coleta(ComBanco):
                 for _ in range(7):
                     esperas.append(self.coletor.rodada())
                     self.segundos += esperas[-1]
-        self.assertEqual(esperas, [60, 120, 240, 480, 960, 1800, 1800])
+        # Os alertas seguem respondendo a cada 900 s, sem mudar a espera das outras.
+        self.assertEqual(esperas[:4], [60, 120, 240, 480])
+        self.assertEqual(self.coletor._falhas["previsão"], self.coletor._falhas["observação"])
+        self.coletor._falhas["previsão"] = 20
+        self.assertLessEqual(self.coletor.rodada(), 1800)

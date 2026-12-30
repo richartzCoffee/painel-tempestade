@@ -1,6 +1,6 @@
 "use strict";
 
-// Escolha do lugar: busca de cidades, recentes e ponto do mapa.
+// Troca de região: busca de cidades, recentes e ponto do mapa.
 
 // Busca de cidades: caixa combinada com lista, setas, Enter e Esc.
 function iniciarEscolha() {
@@ -10,6 +10,17 @@ function iniciarEscolha() {
   const estado = $("estado-busca");
   let itens = [], ativo = -1, espera, controle;
 
+  async function trocar(l) {
+    estado.textContent = `Trocando a região para ${l.nome}…`;
+    janela.inert = true;
+    try {
+      await irPara(l);
+    } catch (erro) {
+      estado.textContent = "Não foi possível trocar a região. " + erro.message;
+    } finally {
+      janela.inert = false;
+    }
+  }
   function marcarItem(i) {
     ativo = i;
     [...lista.children].forEach((no, j) => no.setAttribute("aria-selected", j === i));
@@ -24,7 +35,7 @@ function iniciarEscolha() {
       no.id = "sugestao-" + i;
       no.setAttribute("role", "option");
       no.append(elemento("strong", l.nome), elemento("span", l.regiao || descreverPonto(l.lat, l.lon)));
-      no.onclick = () => irPara(l);
+      no.onclick = () => trocar(l);
       return no;
     }));
     lista.hidden = !itens.length;
@@ -69,7 +80,7 @@ function iniciarEscolha() {
       marcarItem(ativo < 0 ? (passo > 0 ? 0 : itens.length - 1) : (ativo + passo + itens.length) % itens.length);
     } else if (evento.key === "Enter") {
       evento.preventDefault();
-      if (itens.length) irPara(itens[Math.max(0, ativo)]);
+      if (itens.length) trocar(itens[Math.max(0, ativo)]);
     } else if (evento.key === "Escape" && itens.length) {
       // O primeiro Esc fecha a lista e o segundo fecha a janela.
       evento.preventDefault();
@@ -85,12 +96,11 @@ function iniciarEscolha() {
       const botao = elemento("button");
       botao.type = "button";
       botao.append(elemento("strong", l.nome), elemento("span", l.regiao || descreverPonto(l.lat, l.lon)));
-      botao.onclick = () => irPara(l);
+      botao.onclick = () => trocar(l);
       no.append(botao);
       return no;
     }));
     $("bloco-recentes").hidden = !recentes.length;
-    $("padrao-escolha").hidden = lugar.monitorado;
     campo.value = "";
     estado.textContent = "";
     listar([]);
@@ -103,24 +113,11 @@ function iniciarEscolha() {
     controle?.abort();
     controle = null;
   };
-  for (const id of ["padrao-escolha", "voltar-padrao"]) $(id).onclick = () => irPara(MONITORADO);
-  $("monitorar").onclick = async evento => {
-    const botao = evento.currentTarget;
-    botao.disabled = true;
-    try {
-      await monitorarLugar();
-    } catch (erro) {
-      aviso("falha-monitorar", "Não foi possível trocar o lugar monitorado. " + erro.message);
-      botao.disabled = false;
-    }
-  };
   $("usar-ponto").disabled = !painelMapa;
   $("usar-ponto").onclick = () => {
     janela.close();
     painelMapa.escolherPonto();
   };
-  // Endereço colado ou editado na mesma aba.
-  window.addEventListener("hashchange", () => location.reload());
 }
 
 // Modo de escolha no mapa. Pelo teclado, o centro do mapa serve de mira.
@@ -135,7 +132,8 @@ function criarEscolhaDePonto(mapa) {
   function usar(ponto) {
     const {lat, lng} = ponto.wrap();
     encerrar();
-    irPara(lugarValido({nome: "Ponto " + descreverPonto(lat, lng), lat, lon: lng}));
+    irPara(lugarValido({nome: "Ponto " + descreverPonto(lat, lng), lat, lon: lng}))
+      .catch(erro => falha("regiao", "Não foi possível trocar a região. " + erro.message));
   }
   function clicar(evento) { usar(evento.latlng); }
   function cancelar(evento) { if (evento.key === "Escape") encerrar(); }

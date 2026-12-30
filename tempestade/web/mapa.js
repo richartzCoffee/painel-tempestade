@@ -3,11 +3,16 @@
 // Mapa regional: base, distâncias, aeroporto e controles.
 
 const centro = [lugar.lat, lugar.lon];
-const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-const bases = {
-  escuro: ["Canvas/World_Dark_Gray_Base", "Canvas/World_Dark_Gray_Reference"],
-  satelite: ["World_Imagery", "Reference/World_Boundaries_and_Places"]
-};
+const ZOOM_MINIMO = 7;
+const RAIO_KM = 500;  // O servidor só tem imagens até aqui. O mesmo valor está em mosaicos.py.
+const bases = {escuro: ["escuro", "escuro-nomes"], satelite: ["terreno", "terreno-nomes"]};
+
+function limitesDaRegiao() {
+  const dLat = RAIO_KM / 111.32;
+  const dLon = Math.min(180, dLat / Math.max(.01, Math.cos(lugar.lat * Math.PI / 180)));
+  const lat = v => Math.max(-85.05, Math.min(85.05, v));
+  return L.latLngBounds([lat(lugar.lat - dLat), lugar.lon - dLon], [lat(lugar.lat + dLat), lugar.lon + dLon]);
+}
 
 const falhas = new Map();
 function falha(fonte, mensagem) {
@@ -155,14 +160,15 @@ function criarAeroporto(mapa) {
 }
 
 function iniciarMapa() {
+  const limites = limitesDaRegiao();
   const mapa = L.map("mapa", {
-    minZoom: 4, maxZoom: 13, zoomControl: false, attributionControl: false,
+    minZoom: ZOOM_MINIMO, maxBounds: limites, maxBoundsViscosity: 1, maxZoom: 13, zoomControl: false, attributionControl: false,
     fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false,
     inertia: !reduzido.matches, scrollWheelZoom: false
   }).setView(centro, 8);
   mapa.createPane("tempo").style.zIndex = 280;
   mapa.createPane("rotulos").style.zIndex = 350;
-  const opcoes = {maxZoom: 13, updateWhenIdle: true, keepBuffer: 1};
+  const opcoes = {bounds: limites, maxZoom: 13, updateWhenIdle: true, keepBuffer: 1};
   let base;
   let fundo = [];
   function trocarBase(nome) {
@@ -175,7 +181,7 @@ function iniciarMapa() {
     });
     const carregadas = new Set();
     fundo = bases[nome].map((servico, i) => {
-      const tile = L.tileLayer(esri + servico + "/MapServer/tile/{z}/{y}/{x}", {
+      const tile = L.tileLayer(`/mapa/${servico}/atual/{z}/{x}/{y}`, {
         ...opcoes, pane: i ? "rotulos" : "tilePane", className: i ? "" : nome, attribution: "Esri"
       });
       tile.on("load", () => {
@@ -219,7 +225,7 @@ function iniciarMapa() {
     distancias.length = 0;
     aneis.clearLayers();
     const z = mapa.getZoom();
-    const passo = [800, 400, 200, 100, 50, 25, 12, 6, 3, 1.5][z - 4];
+    const passo = [100, 50, 25, 12, 6, 3, 1.5][z - ZOOM_MINIMO];
     const origem = L.latLng(centro);
     for (let i = 1; i <= 3; i++) {
       const raio = passo * i;
@@ -238,7 +244,7 @@ function iniciarMapa() {
     }
     referencias();
     $("mais").disabled = z >= 13;
-    $("menos").disabled = z <= 4;
+    $("menos").disabled = z <= ZOOM_MINIMO;
   }
   ajustarEscala();
   mapa.on("zoomend", ajustarEscala);

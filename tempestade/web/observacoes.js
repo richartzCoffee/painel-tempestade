@@ -53,13 +53,13 @@ function tendencia(e, leituras) {
   saida.textContent = variacao + " em " + minutos + " min";
 }
 
-function faixaInmet(a) {
+function faixaOficial(a) {
   const faixa = elemento("div", null, "oficial");
   const caixa = elemento("details");
-  faixa.append(caixa, botaoInfo("inmet"));
+  faixa.append(caixa, botaoInfo(a.fonte === "INMET" ? "inmet" : "defesacivil"));
   if (/^#[0-9a-f]{6}$/i.test(a.aviso_cor)) faixa.style.setProperty("--alerta", a.aviso_cor);
   const resumo = elemento("summary");
-  const nome = elemento("strong", "INMET · " + (a.descricao || "Aviso oficial"));
+  const nome = elemento("strong", a.fonte + " · " + (a.descricao || "Aviso oficial"));
   nome.prepend(icone("alto"));
   const periodo = elemento("span", null, "periodo");
   periodo.append(elemento("strong"));
@@ -71,6 +71,7 @@ function faixaInmet(a) {
   abrir.append(seta);
   resumo.append(nome, elemento("span", a.severidade, "severidade"), periodo, abrir);
   caixa.append(resumo);
+  if (a.orgao) caixa.append(elemento("p", "Emitido por " + a.orgao));
   for (const [titulo, itens] of [["Riscos", a.riscos], ["Orientações", a.instrucoes]]) {
     if (!itens?.length) continue;
     const lista = elemento("ul");
@@ -95,7 +96,7 @@ function mostrarBoletins(avisos, aeroporto, agora) {
     const chave = JSON.stringify(a);
     let faixa = [...inmet.children].find(no => no.chave === chave);
     if (!faixa) {
-      faixa = faixaInmet(a);
+      faixa = faixaOficial(a);
       faixa.chave = chave;
       inmet.append(faixa);
     }
@@ -253,33 +254,39 @@ function iniciarObservacoes() {
     proximoBoletim = mostrarBoletins(avisos, aeroporto, Date.now());
   }
 
-  function sinalizarFontes({metar, inmet}) {
+  function sinalizarFontes({metar, inmet, defesacivil}) {
     fontes.atualizar("inmet", noBrasil() ? {
       motivo: "", hora: Date.parse(inmet.atualizado), falhou: inmet.pendente ? null : Boolean(inmet.erro)
     } : {motivo: "Fora do Brasil. Consulte o serviço oficial do país."});
     fontes.atualizar("metar", aeroporto || metar.erro ? {
       motivo: "", hora: aeroporto?.instante, falhou: Boolean(metar.erro)
     } : {motivo: metar.pendente ? "Consultando" : "Sem aeroporto com boletim recente por perto"});
-    aviso("falha-fontes", [["INMET", noBrasil() && inmet.erro], ["Aeroporto", metar.erro]]
+    fontes.atualizar("defesacivil", defesacivil ? {
+      motivo: "", hora: Date.parse(defesacivil.atualizado), falhou: defesacivil.pendente ? null : Boolean(defesacivil.erro)
+    } : {motivo: "Fora do Brasil. Consulte o serviço oficial do país."});
+    aviso("falha-fontes", [["INMET", noBrasil() && inmet.erro], ["Defesa Civil", defesacivil?.erro], ["Aeroporto", metar.erro]]
       .filter(([, erro]) => erro).map(([nome]) => nome + " indisponível.").join(" "));
   }
 
   return {
     receber(resposta) {
-      const {metar, inmet} = resposta.fontes;
+      const {metar, inmet, defesacivil} = resposta.fontes;
       const novo = lerAeroporto(resposta.aeroporto);
       // Sem resposta nova, manter por um tempo o que já veio deste mesmo lugar.
       const vigente = Date.now() - aeroporto?.instante < 120 * MINUTO;
       if (novo || !(metar.pendente || metar.erro) || !vigente) aeroporto = novo;
-      if (!inmet.pendente && !inmet.erro || resposta.avisos.length) avisos = resposta.avisos;
+      // Uma fonte sem resposta não apaga os avisos dela que já estão na tela.
+      const semResposta = Object.entries({"INMET": inmet, "Defesa Civil": defesacivil})
+        .filter(([nome, f]) => f && (f.pendente || f.erro) && !resposta.avisos.some(a => a.fonte === nome))
+        .map(([nome]) => nome);
+      avisos = [...avisos.filter(a => semResposta.includes(a.fonte)), ...resposta.avisos];
       exibir(metar.pendente);
       sinalizarFontes(resposta.fontes);
     },
     falhou() {
-      for (const id of ["inmet", "metar"]) fontes.atualizar(id, {falhou: true});
+      for (const id of ["inmet", "defesacivil", "metar"]) fontes.atualizar(id, {falhou: true});
     },
     async atualizarHistorico() {
-      if (!lugar.monitorado) return;
       try {
         const historico = await obter("/api/historico");
         leituras = historico.leituras.map(l => {

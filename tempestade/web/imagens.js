@@ -1,16 +1,15 @@
 "use strict";
 
-// Imagens de radar e satélite. O navegador baixa os mosaicos direto das fontes; o servidor
-// só informa os horários da NASA GIBS.
+// Imagens de radar e satélite. Vêm do servidor do painel, que baixa cada uma uma vez só.
 
 const camadas = {
   radar: {nome: "Radar de chuva", zoom: 7, legenda: ["Intensidade da chuva", "Fraca", "Forte"]},
   geocolor: {
-    nome: "Nuvens", zoom: 7, id: satelite && satelite.nome + "_ABI_GeoColor",
+    nome: "Nuvens", zoom: 7,
     legenda: ["Nuvens · GeoColor", "Superfície", "Nuvens"]
   },
   infravermelho: {
-    nome: "Infravermelho", zoom: 6, id: satelite && `${satelite.nome}_${satelite.id === "himawari" ? "AHI" : "ABI"}_Band13_Clean_Infrared`,
+    nome: "Infravermelho", zoom: 6,
     legenda: ["Topos de nuvem · Infravermelho", "Quentes", "Frios"]
   }
 };
@@ -20,28 +19,19 @@ const origemCamada = nome => nome === "radar" ? "radar" : "satelite";
 
 async function lerHorarios(id) {
   if (id === "radar") {
-    const dados = await obter("https://api.rainviewer.com/public/weather-maps.json");
-    const host = new URL(dados.host);
-    if (host.protocol !== "https:") throw new Error("Endereço de radar inválido");
-    const lista = dados.radar.past.filter(q => Number.isFinite(q?.time) && q.time > 0 &&
-        Number.isFinite(new Date(q.time * 1000).getTime()) && q.path)
-      .sort((a, b) => a.time - b.time)
-      .slice(-13).map(q => ({
-        nome: "radar", tempo: q.time * 1000, url: host.origin + q.path + "/256/{z}/{x}/{y}/2/1_1.png"
-      }));
-    if (!lista.length) throw new Error("Sem horários de radar");
-    fontes.atualizar(id, {hora: lista.at(-1).tempo, falhou: false});
-    return {radar: {lista, falhou: false}};
+    const {quadros, falhou} = await obter("/api/radar", {}, 45000);
+    const lista = quadros.map(q => ({
+      nome: "radar", tempo: Date.parse(q.hora_utc), url: `/mapa/radar/${q.id}/{z}/{x}/{y}`
+    }));
+    fontes.atualizar(id, {hora: lista.at(-1).tempo, falhou});
+    return {radar: {lista, falhou}};
   }
   const dados = await obter("/api/satelite?regiao=" + satelite.id, {}, 45000);
-  const prefixo = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/";
   const resultado = {};
   for (const nome of ["geocolor", "infravermelho"]) {
-    const config = camadas[nome];
     const lista = (dados.camadas[nome] || []).filter(t => typeof t === "string" && Number.isFinite(Date.parse(t)))
       .sort((a, b) => Date.parse(a) - Date.parse(b)).slice(-13).map(t => ({
-        nome, tempo: Date.parse(t),
-        url: `${prefixo}${config.id}/default/${t}/GoogleMapsCompatible_Level${config.zoom}/{z}/{y}/{x}.png`
+        nome, tempo: Date.parse(t), url: `/mapa/${satelite.id}-${nome}/${t}/{z}/{x}/{y}`
       }));
     resultado[nome] = {lista, falhou: dados.falhas.includes(nome)};
   }
@@ -232,7 +222,7 @@ function criarReprodutor(mapa, opcoes) {
       const {lista, falhou} = (await horariosImagens(origem))[nome];
       if (chamada !== versao) return;
       if (!lista.length) throw new Error("Sem horários");
-      falha("horarios", falhou ? "NASA GIBS indisponível. Usando os últimos horários salvos." : "");
+      falha("horarios", falhou ? catalogo[origem].nome + " indisponível. Usando os últimos horários salvos." : "");
       if (!forcar && lista.length === quadros.length && lista.every((q, i) => q.url === quadros[i].url)
           && !falhas.has("imagem")) return;
       const manter = tocando || escolhido < quadros.length - 1;
@@ -284,13 +274,6 @@ function criarReprodutor(mapa, opcoes) {
   };
   return {
     idade, consultar,
-    // Refaz os horários já escritos quando o fuso do lugar é descoberto.
-    remarcar() {
-      controles();
-      if (quadros[escolhido]) posicionar(escolhido);
-      if (exibido) legenda(exibido.quadro.nome);
-      idade();
-    },
     visibilidade() {
       clearTimeout(ciclo);
       if (document.hidden) descartarReserva();
