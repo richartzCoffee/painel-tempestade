@@ -5,18 +5,23 @@ const tema = (() => {
   const raiz = document.documentElement;
   const cor = document.querySelector('meta[name="theme-color"]');
   const corMissao = cor.content;
-  const chaveTema = "tempestade.tema", chaveCentro = "tempestade.centro";
-  let vista = "globo", globo;
+  const chaveTema = "tempestade.tema";
+  const chaves = {globo: "tempestade.centro", missao: "tempestade.centro.missao"};
+  const vistas = {globo: "globo", missao: "mapa"};
+  let globo, relevo;
   let horas = [], agora = null;
 
   function aplicar(nome) {
     raiz.dataset.tema = nome;
-    raiz.dataset.centro = nome === "globo" ? vista : "mapa";
+    raiz.dataset.centro = vistas[nome];
     cor.content = nome === "globo" ? "#000000" : corMissao;
   }
 
   try {
-    if (localStorage.getItem(chaveCentro) === "mapa") vista = "mapa";
+    for (const nome of Object.keys(vistas)) {
+      const salva = localStorage.getItem(chaves[nome]);
+      if (salva === "mapa" || salva === "relevo") vistas[nome] = salva;
+    }
     aplicar(localStorage.getItem(chaveTema) === "globo" ? "globo" : "missao");
   } catch {
     aplicar("missao");
@@ -37,30 +42,35 @@ const tema = (() => {
 
   function sincronizar() {
     const ativo = raiz.dataset.tema === "globo";
-    const esfera = raiz.dataset.centro === "globo";
+    const vista = raiz.dataset.centro;
+    const esfera = vista === "globo";
     const botao = $("alternar-tema");
     botao.title = ativo ? "Ativar tema Missão" : "Ativar tema Globo";
     botao.setAttribute("aria-label", botao.title);
     for (const opcao of $("tema-aparelho").querySelectorAll("input")) {
       opcao.checked = opcao.value === raiz.dataset.tema;
     }
-    $("ver-globo").setAttribute("aria-pressed", esfera);
-    $("ver-mapa").setAttribute("aria-pressed", !esfera);
+    for (const nome of ["globo", "mapa", "relevo"]) {
+      $("ver-" + nome).setAttribute("aria-pressed", nome === vista);
+    }
     const link = document.querySelector('.trilho a[href="#lugar-mapa"]');
-    link.title = link.querySelector("span").textContent = esfera ? "Globo" : "Mapa";
-    link.querySelector("use").setAttribute("href", esfera ? "#i-globo" : "#i-mapa");
+    link.title = link.querySelector("span").textContent = $("ver-" + vista).textContent;
+    link.querySelector("use").setAttribute("href", "#i-" + vista);
     if (esfera && !globo) {
       globo = iniciarGlobo();
       globo.atualizar(horas, agora);
     }
     globo?.exibir(esfera);
-    if (!esfera) painelMapa?.ajustarTamanho();
+    if (vista === "mapa") painelMapa?.ajustarTamanho();
+    painelMapa?.exibir(vista === "mapa");
+    if (vista === "relevo" && !relevo) relevo = iniciarRelevo();
+    relevo?.exibir(vista === "relevo");
   }
 
   function escolher(nome) {
-    if (!$("mira").hidden && nome === "globo") {
-      vista = "mapa";
-      salvar(chaveCentro, vista);
+    if (!$("mira").hidden) {
+      vistas[nome] = "mapa";
+      salvar(chaves[nome], "mapa");
     }
     aplicar(nome);
     salvar(chaveTema, nome);
@@ -68,11 +78,12 @@ const tema = (() => {
   }
 
   function trocarVista(destino) {
-    if (raiz.dataset.tema !== "globo" || destino === vista) return;
+    const nome = raiz.dataset.tema;
+    if (destino === vistas[nome] || (nome === "missao" && destino === "globo")) return;
     if (!$("mira").hidden) $("cancelar-ponto").click();
-    vista = destino;
-    salvar(chaveCentro, vista);
-    aplicar("globo");
+    vistas[nome] = destino;
+    salvar(chaves[nome], destino);
+    aplicar(nome);
     sincronizar();
   }
 
@@ -82,6 +93,7 @@ const tema = (() => {
     $("tema-aparelho").onchange = evento => escolher(evento.target.value);
     $("ver-globo").onclick = () => trocarVista("globo");
     $("ver-mapa").onclick = mostrarMapa;
+    $("ver-relevo").onclick = () => trocarVista("relevo");
     // O mesmo painel regional sai do palco e passa a ser filho do diálogo.
     $("ampliar-globo").onclick = () => $("ampliar").click();
     $("ampliar-globo").disabled = !painelMapa;
@@ -91,7 +103,7 @@ const tema = (() => {
     sincronizar();
   });
 
-  return {atualizarPrevisao, mostrarMapa};
+  return {atualizarPrevisao, mostrarMapa, idade: () => relevo?.idade()};
 })();
 
 // Contornos simplificados, desenhados em pares longitude/latitude. A interseção

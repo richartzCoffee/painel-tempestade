@@ -89,3 +89,18 @@ class Aeroportos(SemRede):
         with self.assertRaises(FonteIndisponivel):
             metar.aeroporto(0, 180)
         self.assertEqual([c.kwargs["timeout"] for c in self.http.call_args_list], [25, 5])
+
+    def test_temperaturas_da_area(self):
+        def leitura(horas, temp, **campos):
+            return self.boletim(horas * 3600, temp=temp, name="Teste Intl, SP, BR", **campos)
+
+        self.responder([leitura(1, 31), leitura(2, 30), leitura(3, None), leitura(4, "9"), leitura(5, 99),
+                        leitura(25, 12), leitura(1, 20, icaoId="LONGE", lat=1.5), None])
+        lista, defasado = metar.temperaturas(0.2, 0.2, .6)
+        self.assertFalse(defasado)
+        self.assertEqual([(a["codigo"], a["nome"], [m["temperatura"] for m in a["serie"]]) for a in lista],
+                         [("TEST", "Aeroporto Teste Intl", [30, 31])])
+        self.assertEqual(lista[0]["ultima"], lista[0]["serie"][-1])
+        self.assertEqual(caixa(self.http.call_args), (-1, -1, 2, 2))
+        metar.temperaturas(0.9, 0.9, .6)  # A mesma área serve a pontos próximos.
+        self.assertEqual(self.http.call_count, 1)

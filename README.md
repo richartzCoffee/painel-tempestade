@@ -2,7 +2,7 @@
 
 Painel que mostra, no navegador, o risco de tempestade para qualquer cidade do mundo. Junta previsão, radar, satélite, medições de aeroporto e alertas oficiais numa página só, que se atualiza sozinha, e guarda o histórico em um banco SQLite.
 
-Não precisa de chave de API, de conta nem de biblioteca externa: só do Python.
+Não precisa de chave de API, de conta nem de biblioteca externa: só do Python. Uma biblioteca opcional liga o mapa de calor.
 
 | Tema Missão (padrão) | Tema Globo |
 |---|---|
@@ -14,6 +14,7 @@ As imagens usam São Paulo como exemplo.
 
 - **Índice de risco de 0 a 100** para agora e para as próximas 48 horas, com o motivo de cada valor.
 - **Mapa** com radar de chuva, nuvens e infravermelho, animado.
+- **Calor e relevo 3D** na América do Sul: temperatura do ar por hora, estimada pelo INPE, sobre o mapa ou sobre o terreno em 3D, com ruas, bairros e as medições dos aeroportos.
 - **Atualização automática** a cada 2, 5, 10 ou 30 minutos, à sua escolha.
 - **Alertas da Defesa Civil e avisos do INMET** que valem para a sua região (só no Brasil).
 - **Medições** do aeroporto mais próximo.
@@ -51,12 +52,22 @@ python3 -m tempestade servir --porta 8090 --dados ./dados-teste
 
 Para atualizar depois, rode `git pull` na pasta e inicie o painel de novo.
 
+### Ligar o mapa de calor
+
+Os arquivos de temperatura do INPE precisam do leitor `h5py`. Sem ele, o painel funciona igual, e o relevo 3D aparece sem as cores. No Debian, no Ubuntu e derivados:
+
+```bash
+sudo apt install python3-h5py
+```
+
+Depois, reinicie o painel. As 24 horas ocupam cerca de 32 MB em disco e só são baixadas quando alguém abre **Calor** ou **Relevo 3D**.
+
 ### Como serviço, no Debian, Ubuntu e derivados
 
 Assim o painel liga junto com o computador. Baixe o arquivo `.deb` em [Releases](https://github.com/richartzCoffee/painel-tempestade/releases/latest) e, na pasta em que ele ficou, instale:
 
 ```bash
-sudo apt install ./tempestade_1.3.0_all.deb
+sudo apt install ./tempestade_1.4.0_all.deb
 ```
 
 Abra <http://localhost:8080>. O pacote é feito para o Debian 12, o Ubuntu 24.04 e versões mais novas. Para atualizar, instale o `.deb` novo do mesmo jeito: o banco é mantido.
@@ -80,6 +91,14 @@ A troca vale para todos os aparelhos que usam o painel. O mapa vai até cerca de
 Clique em **Tema**, no menu lateral. No celular, a opção fica em **Ajustes**. A escolha vale só para o aparelho em que você a fez.
 
 No tema Globo, cada coluna sobre a região é uma das próximas 48 horas: a altura e a cor mostram o risco, e a linha vermelha aponta o pico. Arraste para girar. Os botões **Globo** e **Mapa** trocam o que aparece no centro.
+
+### Ver o calor e o relevo 3D
+
+No mapa, clique em **Calor**. Cada quadro é uma célula de cerca de 5 km, com a temperatura estimada pelo INPE, e cada pino é a medição de um aeroporto.
+
+Em **Relevo 3D**, arraste para mover, use a roda do mouse para aproximar e o botão direito para girar e inclinar. No celular, um dedo move, a pinça aproxima e dois dedos inclinam. A busca leva a outra cidade, bairro ou rua sem trocar a região do painel. Clique no terreno para ver a estimativa e a altitude.
+
+Em **Malha** você escolhe quadros de 2,5 km, 1 km ou 500 m. O painel calcula esses valores pela média das células vizinhas do INPE. Eles suavizam as cores, mas não são medições novas nem mostram o calor de uma rua.
 
 ### Escolher o que guardar
 
@@ -157,6 +176,8 @@ Depois, reinicie com `sudo systemctl restart tempestade`. Nos dois casos, acesse
 | Porta 8080 ocupada | direto do código, use `--porta 8090`; com o pacote, mude `TEMPESTADE_PORTA` e, no terminal, use `TEMPESTADE_URL=http://127.0.0.1:PORTA tempestade …` |
 | Sem nuvens nem infravermelho | as fontes não têm satélite sobre a Europa, a África, o Oriente Médio e a Índia |
 | "Imagem de RainViewer indisponível" ao animar o mapa | o painel respeita o limite por minuto da fonte; a imagem volta sozinha em cerca de 1 minuto |
+| "Falta o leitor dos arquivos do INPE" | instale o `python3-h5py` e reinicie o painel |
+| **Calor** desativado | o INPE só cobre a América do Sul |
 | Sem medição próxima | não há aeroporto com boletim recente num raio de cerca de 250 km |
 
 `sudo apt remove tempestade` desinstala e mantém o banco. `sudo apt purge tempestade` apaga também os dados.
@@ -178,6 +199,9 @@ Depois, reinicie com `sudo systemctl restart tempestade`. Nos dois casos, acesse
 | [Aviation Weather Center, NOAA](https://aviationweather.gov/) | boletins de aeroporto (METAR) |
 | [Defesa Civil, pela IDAP](https://idapfile.mdr.gov.br/idap/api/rss/cap) | alertas oficiais no Brasil |
 | [INMET](https://avisos.inmet.gov.br/) | avisos oficiais no Brasil |
+| [INPE/CPTEC, SAMeT](https://ftp.cptec.inpe.br/modelos/tempo/SAMeT/) (CC BY 4.0) | temperatura do ar por hora na América do Sul |
+| [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (Mapzen/AWS) | altitudes do relevo 3D |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), pelo [OpenFreeMap](https://openfreemap.org/) | ruas e bairros do relevo 3D |
 | [Esri](https://www.esri.com/) | mapa de fundo |
 
 Cada fonte tem as próprias condições de uso, e algumas limitam o uso comercial. Confira antes de usar o painel num produto. O mapa usa o [Leaflet](https://leafletjs.com/), sob a [licença BSD](tempestade/web/leaflet-LICENSE.txt).

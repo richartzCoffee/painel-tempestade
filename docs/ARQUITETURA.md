@@ -1,6 +1,6 @@
 # Arquitetura
 
-O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página usa JavaScript sem etapa de compilação, e a única biblioteca incluída é o Leaflet.
+O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página usa JavaScript sem etapa de compilação, e a única biblioteca incluída é o Leaflet. O `h5py` é opcional e só serve para ler os arquivos de temperatura do INPE.
 
 ```
  fontes externas ──► fontes/*.py ──► consulta.py ──► servidor.py ──► navegador
@@ -13,7 +13,7 @@ O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página
 ```
 
 - **O navegador só fala com o servidor do painel.** Cada resposta de fonte fica em cache na memória, e cada imagem do mapa, em disco. Vários aparelhos abertos não multiplicam as consultas.
-- **Uma região por vez.** Ela fica no banco e vale para todos os aparelhos. Imagens a mais de 500 km dela são recusadas, e a troca apaga as da região anterior.
+- **Uma região por vez.** Ela fica no banco e vale para todos os aparelhos. Imagens a mais de 500 km dela são recusadas, e a troca apaga as da região anterior. A exceção são o relevo e as ruas, que podem ser vistos em toda a área do INPE.
 - **Os limites das fontes são respeitados.** `mosaicos.py` espera a vez antes de passar do limite por minuto.
 - **O coletor grava.** Uma thread guarda no banco a previsão a cada hora e a observação a cada 15 minutos, só da região configurada, e procura alertas da Defesa Civil a cada 15 minutos. Após uma falha, tenta de novo em 1 minuto e dobra a espera até 30.
 - **Uma fonte fora do ar não derruba as outras.** Cada uma informa a própria falha, e o painel mantém o último dado válido por até 6 horas, sempre com a hora dele.
@@ -25,6 +25,7 @@ O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página
 | `tempestade/risco.py` | cálculo e explicação do índice, sem rede nem banco |
 | `tempestade/rede.py` | download com limites, validação de JSON e cache |
 | `tempestade/fontes/` | um módulo por fonte externa |
+| `tempestade/leitor_inpe.py` | converte um arquivo do INPE; roda num processo separado para não ocupar a memória do serviço |
 | `tempestade/mosaicos.py` | imagens do mapa: download, limite por fonte e cópia em disco |
 | `tempestade/consulta.py` | reúne as fontes para a região |
 | `tempestade/coletor.py` | coleta periódica e limpeza |
@@ -46,12 +47,19 @@ Em `tempestade/web/index.html`, o script `tema.js` aplica o tema escolhido antes
 | `lugar.js`, `escolha.js` | região e janela de busca |
 | `ajuda.js`, `fontes.js` | textos dos botões "i" e janela Fontes |
 | `risco.js`, `previsao.js` | medidor, picos por dia e gráfico de barras de 48 horas |
-| `imagens.js`, `mapa.js` | radar, satélite e mapa |
+| `relevo.js`, `ruas.js` | calor, malha e relevo 3D em WebGL; leitura e desenho das ruas |
+| `imagens.js`, `mapa.js` | radar, satélite, calor em 2D e mapa |
 | `observacoes.js`, `medicoes.js` | aeroporto, alertas, histórico e medições próprias |
 | `admin.js` | janela Administração |
 | `painel.js` | início da página, navegação e atualização automática |
 
 A atualização automática tem um relógio só, em `iniciarAtualizacao()`. Ele também busca na virada da hora, repete em 1 minuto depois de uma falha e espera enquanto a aba está escondida.
+
+## O calor
+
+O INPE publica uma grade por hora, com 821 × 821 células de 0,05° (cerca de 5 km), perto de uma hora depois. `fontes/samet.py` guarda as 24 grades inteiras na pasta `calor/`, em décimos de grau. Por isso, levar o mapa a outro lugar não gera nova consulta. A coleta começa no primeiro pedido e para depois de uma hora sem uso.
+
+O painel não preenche falhas nem mistura as fontes: a cor é a estimativa do INPE, e o pino é a medição do aeroporto. A malha menor que 5 km é uma interpolação bilinear feita no navegador, sempre identificada como estimativa do painel.
 
 ## O índice de risco
 

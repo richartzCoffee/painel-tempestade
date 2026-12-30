@@ -55,6 +55,77 @@ function horariosImagens(id) {
   return consultasImagens.get(id);
 }
 
+// Uma imagem só, com as linhas refeitas em Mercator para cada borda cair no lugar certo.
+function imagemCalor(grade, valores, escala) {
+  const {lat0, passo, linhas, colunas} = grade, sul = lat0 - passo / 2, norte = sul + passo * linhas;
+  const neutro = getComputedStyle(document.documentElement).getPropertyValue("--neutro").trim();
+  const tela = elemento("canvas"), altura = Math.max(960, linhas * 4), rad = Math.PI / 180;
+  tela.width = colunas;
+  tela.height = altura;
+  const ctx = tela.getContext("2d"), y = lat => Math.asinh(Math.tan(lat * rad)), topo = y(norte), base = y(sul);
+  const linhaEm = p => Math.floor((Math.atan(Math.sinh(topo + (base - topo) * (p + .5) / altura)) / rad - sul) / passo);
+  for (let p = 0; p < altura;) {
+    const i = Math.max(0, Math.min(linhas - 1, linhaEm(p)));
+    let fim = p + 1;
+    while (fim < altura && linhaEm(fim) === i) fim++;
+    for (let j = 0; j < colunas; j++) {
+      const cor = corCalor(valores?.[i * colunas + j], escala);
+      ctx.fillStyle = cor ? "rgb(" + cor.join(",") + ")" : neutro;
+      ctx.fillRect(j, p, 1, fim - p);
+    }
+    p = fim;
+  }
+  return tela.toDataURL();
+}
+
+function criarCalorMapa(mapa) {
+  let imagem = null;
+  const pinos = L.layerGroup();
+  const botao = $("alternar-medicoes");
+  let aproximar = true;
+  botao.onclick = () => {
+    if (mapa.hasLayer(pinos)) pinos.remove();
+    else pinos.addTo(mapa);
+    botao.setAttribute("aria-pressed", mapa.hasLayer(pinos));
+  };
+  function desenhar(dados, quadro, opacidade) {
+    pinos.clearLayers();
+    if (botao.getAttribute("aria-pressed") === "true") pinos.addTo(mapa);
+    const grade = malha.grade(dados.grade);
+    if (grade) {
+      const {lat0, lon0, passo, linhas, colunas} = grade, sul = lat0 - passo / 2, oeste = lon0 - passo / 2;
+      const limites = L.latLngBounds([sul, oeste], [sul + passo * linhas, oeste + passo * colunas]);
+      if (aproximar && mapa.getSize().x) {
+        const zoom = mapa.getBoundsZoom(limites, false, [40, 90]);
+        if (zoom > mapa.getZoom()) mapa.setView(limites.getCenter(), zoom, {animate: false});
+        aproximar = false;
+      }
+      const url = imagemCalor(grade, malha.valores(quadro, dados.grade), dados.escala);
+      if (imagem) imagem.setUrl(url).setBounds(limites).setOpacity(opacidade);
+      else imagem = L.imageOverlay(url, limites, {pane: "tempo", className: "mapa-calor", opacity: opacidade}).addTo(mapa);
+    } else {
+      imagem?.remove();
+      imagem = null;
+    }
+    if (!quadro) return;
+    for (const e of dados.estacoes || []) {
+      const leitura = leituraCalor(dados, quadro, e);
+      const rotulo = elemento("span", leitura.texto, leitura.apagado ? "apagado" : "");
+      marcadorComFicha(mapa, [e.lat, e.lon], leitura.titulo, "pino-calor", rotulo, leitura.ficha).addTo(pinos);
+    }
+  }
+  return {
+    desenhar,
+    setOpacity: valor => imagem?.setOpacity(valor),
+    remove() {
+      imagem?.remove();
+      imagem = null;
+      pinos.remove();
+      aproximar = true;
+    }
+  };
+}
+
 function criarReprodutor(mapa, opcoes) {
   const faixa = $("quadro");
   const play = $("play");
@@ -68,19 +139,35 @@ function criarReprodutor(mapa, opcoes) {
   let tocando = false;
   let ciclo;
   let versao = 0;
+  const camadaCalor = criarCalorMapa(mapa);
+  let visivel = false, dadosCalor, erroCalor;
+  // O recorte do INPE acompanha o mapa quando ele sai da área carregada.
+  mapa.on("moveend", () => {
+    if (nome !== "calor" || !visivel || !dadosCalor) return;
+    const {lat, lng} = mapa.getCenter().wrap(), area = mapa.getBounds();
+    calor.levar(lat, lng, Math.min(.3, (area.getNorth() - area.getSouth()) / 2));
+  });
 
   function idade() {
+    if (nome === "calor") aviso("aviso-calor", avisosCalor(dadosCalor, exibido?.quadro, erroCalor));
     if (!exibido) return;
     const t = exibido.quadro.tempo;
-    const minutos = Math.max(0, Math.floor((Date.now() - t) / 60000));
     $("horario").dateTime = new Date(t).toISOString();
     $("horario").textContent = horario.format(t);
     $("horario").title = calendario.format(t) + " · Hora de " + lugar.nome;
-    $("idade").textContent = minutos >= 120 ? `há ${Math.floor(minutos / 60)} h ${minutos % 60} min` : `há ${minutos} min`;
+    $("idade").textContent = idadeDaHora(t);
   }
 
   function legenda(camada) {
     $("legenda").dataset.camada = camada;
+    $("neutro-mapa").hidden = camada !== "calor";
+    if (camada === "calor") {
+      $("nota-radar").hidden = true;
+      $("descricao").textContent = "Temperatura estimada · °C";
+      $("fonte-imagem").textContent = "INPE (SAMeT) · " + (exibido ? dataCurta.format(exibido.quadro.tempo) : "sem dados");
+      legendaCalor($("legenda"), $("de"), $("ate"), dadosCalor?.escala);
+      return;
+    }
     const origem = catalogo[origemCamada(camada)].nome;
     const imagem = exibido ? "imagem das " + horario.format(exibido.quadro.tempo) : "sem imagem";
     $("fonte-imagem").textContent = "Fonte: " + origem + " · " + imagem;
@@ -161,7 +248,12 @@ function criarReprodutor(mapa, opcoes) {
     if (document.hidden) return;
     const quadro = quadros[escolhido];
     if (!quadro) return;
-    if (exibido?.quadro.url !== quadro.url || exibido.erro) {
+    if (nome === "calor") {
+      camadaCalor.desenhar(dadosCalor, quadro, valor());
+      exibido = {quadro, tile: camadaCalor};
+      legenda(nome);
+      idade();
+    } else if (exibido?.quadro.url !== quadro.url || exibido.erro) {
       if (reserva?.quadro.url !== quadro.url || !reserva.pronto) return;
       const anterior = exibido;
       exibido = reserva;
@@ -180,7 +272,7 @@ function criarReprodutor(mapa, opcoes) {
     falha("troca", "");
     clearTimeout(ciclo);
     if (quadros.length > 1) {
-      preparar(quadros[(escolhido + 1) % quadros.length]);
+      if (nome !== "calor") preparar(quadros[(escolhido + 1) % quadros.length]);
       if (tocando) ciclo = setTimeout(avancar, escolhido === quadros.length - 1 ? 1500 : 850);
     }
   }
@@ -196,7 +288,7 @@ function criarReprodutor(mapa, opcoes) {
     if (!quadros[i]) return;
     posicionar(i);
     const quadro = quadros[i];
-    if (exibido?.quadro.url !== quadro.url || exibido.erro) preparar(quadro);
+    if (nome !== "calor" && (exibido?.quadro.url !== quadro.url || exibido.erro)) preparar(quadro);
     mostrar();
   }
 
@@ -210,8 +302,39 @@ function criarReprodutor(mapa, opcoes) {
     $("marcas").classList.toggle("curta", indices.size < 5);
   }
 
+  function receberCalor(dados, erro) {
+    dadosCalor = dados;
+    erroCalor = erro;
+    $("aguarde").hidden = true;
+    const anterior = escolhido < quadros.length - 1 || tocando ? quadros[escolhido]?.tempo : null;
+    quadros = dados?.horas || [];
+    controles();
+    if (!quadros.length) {
+      reproduzir(false);
+      exibido = null;
+      $("horario").textContent = "--:--";
+      $("idade").textContent = "Sem dados";
+      camadaCalor.desenhar(dados || {}, null, valor());
+      legenda(nome);
+      idade();
+      return;
+    }
+    const i = quadros.findIndex(q => q.tempo === anterior);
+    escolher(i < 0 ? quadros.length - 1 : i);
+  }
+
+  function exibir(ativa) {
+    visivel = ativa;
+    if (!ativa && nome === "calor") reproduzir(false);
+    calor.ouvir(receberCalor, ativa && nome === "calor");
+  }
+
   // Ao fim, a última imagem é a mais nova, salvo se a pessoa estiver vendo outra.
   async function consultar(forcar = false) {
+    if (nome === "calor") {
+      if (forcar && visivel) calor.consultar();
+      return;
+    }
     const origem = origemCamada(nome);
     const chamada = ++versao;
     if (satelite) {
@@ -242,7 +365,9 @@ function criarReprodutor(mapa, opcoes) {
   document.querySelectorAll("button[data-camada]").forEach(botao => {
     botao.onclick = () => {
       if (nome === botao.dataset.camada) return consultar(true);
+      const antes = nome;
       nome = botao.dataset.camada;
+      ++versao;
       for (const b of document.querySelectorAll("button[data-camada]")) {
         b.setAttribute("aria-pressed", b === botao);
       }
@@ -254,11 +379,21 @@ function criarReprodutor(mapa, opcoes) {
       falha("horarios", "");
       falha("imagem", "");
       falha("troca", "");
+      if (antes === "calor" || nome === "calor") {
+        mapa.closePopup();
+        exibido?.tile.remove();
+        exibido = null;
+        if (antes === "calor") camadaCalor.remove();
+        $("chaves-mapa").hidden = nome !== "calor";
+        $("horario").textContent = "--:--";
+        aviso("aviso-calor", "");
+      }
       $("aguarde").hidden = false;
       if (!exibido) {
         legenda(nome);
         $("idade").textContent = "Carregando";
       }
+      exibir(visivel);
       consultar();
     };
   });
@@ -273,11 +408,13 @@ function criarReprodutor(mapa, opcoes) {
     exibido?.tile.setOpacity(valor());
   };
   return {
-    idade, consultar,
+    idade, consultar, exibir,
     visibilidade() {
       clearTimeout(ciclo);
-      if (document.hidden) descartarReserva();
-      else if (quadros.length) escolher(escolhido);
+      if (document.hidden) {
+        descartarReserva();
+        if (nome === "calor") reproduzir(false);
+      } else if (quadros.length && (nome !== "calor" || visivel)) escolher(escolhido);
     }
   };
 }

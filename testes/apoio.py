@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from tempestade import mosaicos, rede
-from tempestade.fontes import defesacivil, inmet, metar, openmeteo, satelite
+from tempestade.fontes import defesacivil, inmet, metar, openmeteo, samet, satelite
 
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(20)
 AMOSTRAS = Path(__file__).with_name("amostras")
@@ -37,12 +37,12 @@ class SemRede(unittest.TestCase):
     def setUp(self):
         self.inicio = datetime(2026, 12, 29, 18, 45, 12, tzinfo=UTC)
         self.segundos = 0
-        for modulo in (rede, defesacivil, inmet, metar, openmeteo):
+        for modulo in (rede, defesacivil, inmet, metar, openmeteo, samet):
             self.enterContext(patch.object(modulo, "agora_utc", self.agora))
         relogio = SimpleNamespace(monotonic=lambda: self.segundos)
         for modulo in (rede, metar):
             self.enterContext(patch.object(modulo, "time", relogio))
-        for cache in (openmeteo._buscas, openmeteo._previsoes, metar._aeroportos, inmet._ativos,
+        for cache in (openmeteo._buscas, openmeteo._previsoes, metar._aeroportos, metar._areas, inmet._ativos,
                       satelite._dominios):
             self.enterContext(patch.object(cache, "itens", OrderedDict()))
         self.enterContext(patch.object(rede, "_inicios", deque()))

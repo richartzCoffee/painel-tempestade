@@ -13,9 +13,9 @@ from zoneinfo import ZoneInfo
 from . import VERSAO, consulta, medicoes, retencao
 from .banco import Banco
 from .coletor import Coletor
-from .fontes import openmeteo, satelite
+from .fontes import metar, openmeteo, samet, satelite
 from .mosaicos import ForaDaRegiao, Mosaicos
-from .rede import FonteIndisponivel, agora_utc, texto, validar_coordenadas
+from .rede import FonteIndisponivel, agora_utc, arredondar, texto, validar_coordenadas
 
 WEB = Path(__file__).with_name("web")
 TIPOS = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".txt": "text/plain"}
@@ -65,10 +65,11 @@ def validar_local(dados):
 class Aplicacao:
     """Regras da API, sem detalhes de HTTP."""
 
-    def __init__(self, banco, coletor, mosaicos):
+    def __init__(self, banco, coletor, mosaicos, calor):
         self.banco = banco
         self.coletor = coletor
         self.mosaicos = mosaicos
+        self.calor = calor
 
     def local(self):
         local = self.banco.local_monitorado()
@@ -101,6 +102,24 @@ class Aplicacao:
     def radar(self):
         quadros, defasado = self.mosaicos.quadros_radar()
         return {"quadros": quadros, "falhou": defasado}
+
+    def temperatura(self, lat, lon):
+        """Estimativa do INPE e medições dos aeroportos em volta do ponto ou, sem ele, da região."""
+        local = self.local()
+        if lat or lon:
+            lat, lon = float(lat), float(lon)
+        else:
+            lat, lon = local["lat"], local["lon"]
+        lat, lon = arredondar(lat, lon)
+        dados = self.calor.obter(lat, lon)
+        dados["regiao"] = {"lat": local["lat"], "lon": local["lon"]}
+        try:
+            dados["estacoes"], defasado = metar.temperaturas(lat, lon, samet.RAIO)
+            erro = "Dados antigos: a fonte não respondeu." if defasado else None
+        except FonteIndisponivel as falha:
+            dados["estacoes"], erro = [], str(falha)
+        dados["fontes"]["metar"] = {"erro": erro}
+        return dados
 
     def historico(self):
         inicio = (agora_utc() - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -200,6 +219,8 @@ class Pedido(BaseHTTPRequestHandler):
             self._json(app.radar())
         elif caminho == "/api/satelite":
             self._json(satelite.horarios(parametro("regiao")))
+        elif caminho == "/api/calor":
+            self._json(app.temperatura(parametro("lat"), parametro("lon")))
         elif caminho == "/api/historico":
             self._json(app.historico())
         elif caminho == "/api/medicoes":
@@ -302,7 +323,8 @@ class Servidor(ThreadingHTTPServer):
         self.estaticos, self.pagina = carregar_estaticos()
         self.aplicacao = Aplicacao(banco, Coletor(banco), Mosaicos(
             banco.caminho.parent / "mapa",
-            retencao.espaco_imagens(banco.retencao.configuracao()["limite_mb"])))
+            retencao.espaco_imagens(banco.retencao.configuracao()["limite_mb"])),
+            samet.Calor(banco.caminho.parent / "calor"))
 
     def handle_error(self, request, client_address):
         """Uma conexão cortada não é registrada: o padrão escreveria o IP de quem acessa."""
@@ -311,5 +333,6 @@ class Servidor(ThreadingHTTPServer):
 def servir(host, porta, dados, nomes=()):
     servidor = Servidor((host, porta), Banco(Path(dados) / "tempestade.db"), nomes)
     servidor.aplicacao.coletor.iniciar()
+    servidor.aplicacao.calor.iniciar()
     print(f"tempestade {VERSAO} em http://{host}:{porta}", flush=True)
     servidor.serve_forever()

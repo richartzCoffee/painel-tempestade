@@ -275,6 +275,7 @@ function iniciarMapa() {
   }
   ampliar.onclick = () => {
     if (dialogo.open) return dialogo.close();
+    tema.mostrarMapa();
     dialogo.append($("regional"));
     dialogo.showModal();
     tamanho(true);

@@ -14,6 +14,7 @@ PRAZO = 25
 IDADE_MAXIMA = timedelta(hours=2)
 
 _aeroportos = Cache(40, 10 * 60)
+_areas = Cache(12, 10 * 60)
 
 # Grupos inteiros de tempo presente ou recente. Não procurar "TS" em substrings.
 _TROVOADA = re.compile(r"(?P<prefixo>RE|VC|[+-])?TS(?:DZ|RA|SN|SG|PL|GR|GS|UP){0,3}")
@@ -153,3 +154,48 @@ def aeroporto(lat, lon):
     ponto = arredondar(lat, lon)
     boletim, defasado = _aeroportos.obter(ponto, lambda: _consultar(*ponto), _vigente)
     return boletim and boletim.copy(), defasado
+
+
+def _consultar_area(sul, oeste):
+    bruto = baixar(URL, 3_000_000, {
+        "bbox": f"{sul},{oeste},{sul + 3},{oeste + 3}", "format": "json", "hours": 24}, 10)
+    try:
+        dados = ler_json(bruto) if bruto else []
+    except (ValueError, RecursionError) as erro:
+        raise FonteIndisponivel("Resposta inválida da fonte.") from erro
+    if not isinstance(dados, list):
+        raise FonteIndisponivel("Resposta METAR inválida.")
+    aeroportos = {}
+    for item in dados:
+        temperatura = numero(item.get("temp")) if isinstance(item, dict) else None
+        if temperatura is None or abs(temperatura) > 60 or not texto(item.get("icaoId")):
+            continue
+        try:
+            validar_coordenadas(item.get("lat"), item.get("lon"))
+            hora = _hora(item)
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        nome = (texto(item.get("name")) or item["icaoId"]).split(",")[0][:60]
+        aeroporto = aeroportos.setdefault(item["icaoId"], {
+            "codigo": item["icaoId"], "nome": "Aeroporto " + nome, "lat": item["lat"], "lon": item["lon"], "leituras": {}})
+        aeroporto["leituras"][hora.strftime("%Y-%m-%dT%H:%M:%SZ")] = temperatura
+    return list(aeroportos.values())
+
+
+def temperaturas(lat, lon, raio):
+    """(aeroportos a até `raio` graus com as medições de 24 horas, defasado).
+
+    A área pedida tem 3° de lado e começa num grau inteiro: serve a vários movimentos do mapa
+    e não revela o ponto à fonte.
+    """
+    area = math.floor(lat) - 1, math.floor(lon) - 1
+    aeroportos, defasado = _areas.obter(area, lambda: _consultar_area(*area))
+    agora = agora_utc()
+    desde, ate = ((agora - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ") for h in (24, 0))
+    perto = []
+    for a in aeroportos:
+        serie = [{"hora_utc": h, "temperatura": t} for h, t in sorted(a["leituras"].items()) if desde <= h <= ate]
+        if serie and abs(a["lat"] - lat) <= raio and abs(a["lon"] - lon) <= raio:
+            perto.append({**{c: a[c] for c in ("codigo", "nome", "lat", "lon")}, "fonte": "Aeroporto · METAR (NOAA)",
+                          "serie": serie, "ultima": serie[-1]})
+    return perto, defasado

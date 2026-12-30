@@ -25,6 +25,7 @@ function verificarEstado() {
     desconectado ? "Sem conexão com o servidor do painel." : "");
   aviso("defasagem", atrasado ? `Previsão desatualizada. A última coleta foi há ${horas} horas.` : "");
   painelMapa?.idade();
+  tema.idade();
   observacoes.revisar();
   fontes.revisar();
 }
@@ -197,6 +198,7 @@ iniciarAdmin();
 window.addEventListener("offline", verificarEstado);
 window.addEventListener("online", () => atualizacao.buscar());
 document.addEventListener("visibilitychange", () => {
+  calor.consultar();
   painelMapa?.visibilidade();
   if (document.hidden) return;
   minutoAnterior = null;

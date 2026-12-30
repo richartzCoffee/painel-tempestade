@@ -30,6 +30,8 @@ BASES = {
     "escuro-nomes": _ESRI.format("Canvas/World_Dark_Gray_Reference"),
     "terreno": _ESRI.format("World_Imagery"),
     "terreno-nomes": _ESRI.format("Reference/World_Boundaries_and_Places"),
+    "ruas": "https://tiles.openfreemap.org/planet",
+    "relevo": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
 }
 _GIBS = ("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/{}/default/{{momento}}"
          "/GoogleMapsCompatible_Level{}/{{z}}/{{y}}/{{x}}.png")
@@ -43,6 +45,7 @@ SATELITES = {
 RADAR = "https://api.rainviewer.com/public/weather-maps.json"
 QUADROS_RADAR = 13
 ZOOM_BASE = 13
+ZOOM_RUAS = 14
 ZOOM_RADAR = 7
 
 
@@ -55,6 +58,8 @@ def _tipo(dados):
         return "image/png"
     if dados.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
+    if dados.startswith(b"\x1a"):
+        return "application/x-protobuf"
     return None
 
 
@@ -75,6 +80,13 @@ def na_regiao(lat, lon, z, x, y):
         return False
     oeste, leste = coluna(lon - d_lon), coluna(lon + d_lon)
     return any(oeste < volta + 1 and volta < leste for volta in (x - n, x, x + n))
+
+
+def na_area_do_inpe(z, x, y):
+    n = 2 ** z
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / n))))
+    lon = (x + 0.5) / n * 360 - 180
+    return -36 <= lat <= 7 and -76 <= lon <= -33
 
 
 class _Ritmo:
@@ -128,10 +140,12 @@ class Mosaicos:
         self.pasta = Path(pasta)
         self.limite_bytes = limite_bytes
         # O RainViewer aceita 100 pedidos por minuto e por endereço.
-        self._ritmos = {"radar": _Ritmo(90), "satelite": _Ritmo(300), "base": _Ritmo(300)}
+        self._ritmos = {"radar": _Ritmo(90), "satelite": _Ritmo(300),
+                        "base": _Ritmo(300), "relevo": _Ritmo(400), "ruas": _Ritmo(400)}
         # A memória junta pedidos iguais e simultâneos. O disco guarda o resto.
         self._memoria = Cache(300, 5 * 60)
         self._radar = Cache(1, 2 * 60)
+        self._ruas = Cache(1, 24 * HORA)
         self._trava = threading.Lock()
         self._limpeza = 0
 
@@ -167,7 +181,9 @@ class Mosaicos:
         origem, ritmo, zoom, validade = self._origem(camada, momento)
         if not 0 <= z <= zoom or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
             raise ForaDaRegiao("Imagem inexistente.")
-        if not na_regiao(local["lat"], local["lon"], z, x, y):
+        # O relevo 3D pode ser levado a qualquer lugar da área do INPE.
+        livre = camada in ("relevo", "ruas") and z >= 9 and na_area_do_inpe(z, x, y)
+        if not livre and not na_regiao(local["lat"], local["lon"], z, x, y):
             raise ForaDaRegiao("Imagem fora da região configurada.")
         arquivo = self.pasta / camada / momento / f"{z}-{x}-{y}"
         dados, _ = self._memoria.obter(str(arquivo), lambda: self._ler_ou_baixar(
@@ -177,6 +193,10 @@ class Mosaicos:
     def _origem(self, camada, momento):
         """(função que dá o endereço, ritmo, zoom máximo, validade). Recusa nomes desconhecidos."""
         if camada in BASES and momento == "atual":
+            if camada == "ruas":
+                return self._url_ruas, "ruas", ZOOM_RUAS, 7 * 24 * HORA
+            if camada == "relevo":
+                return (lambda: BASES[camada]), "relevo", ZOOM_BASE, 7 * 24 * HORA
             return (lambda: BASES[camada]), "base", ZOOM_BASE, 24 * HORA
         if camada == "radar" and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", momento):
             return (lambda: self._url_radar(momento)), "radar", ZOOM_RADAR, 3 * HORA
@@ -187,6 +207,18 @@ class Mosaicos:
                 identificador, zoom = SATELITES[satelite, nome]
                 return (lambda: _GIBS.format(identificador, zoom)), "satelite", zoom, 3 * HORA
         raise ForaDaRegiao("Imagem inexistente.")
+
+    def _url_ruas(self):
+        """O endereço das ruas muda a cada semana e vem de um índice."""
+        def consultar():
+            try:
+                url = json.loads(self._baixar(BASES["ruas"], "ruas"))["tiles"][0]
+                if not re.fullmatch(r"https://tiles\.openfreemap\.org/planet/[A-Za-z0-9_]+/\{z\}/\{x\}/\{y\}\.pbf", url):
+                    raise ValueError("Endereço de ruas inválido.")
+                return url
+            except (ValueError, KeyError, IndexError, TypeError, RecursionError) as erro:
+                raise FonteIndisponivel("Resposta inválida do OpenFreeMap.") from erro
+        return self._ruas.obter("url", consultar)[0]
 
     def _url_radar(self, momento):
         (servidor, quadros), _ = self._radar.obter("quadros", self._consultar_radar)

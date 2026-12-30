@@ -134,6 +134,16 @@ class API(ComBanco):
             self.assertEqual(self.pedir("GET", "/mapa/" + ruim)[0], 404, ruim)
         self.assertEqual(self.imagens.call_count, 1)
 
+    def test_calor(self):
+        self.http.side_effect = TimeoutError()
+        codigo, dados = self.pedir("GET", "/api/calor")
+        self.assertEqual((codigo, dados["ponto"], dados["regiao"]["lat"]), (200, {"lat": -23.55, "lon": -46.64}, -23.5475))
+        self.assertEqual((dados["cobertura"], dados["grade"], dados["estacoes"]), (True, None, []))
+        self.assertTrue(dados["fontes"]["metar"]["erro"])
+        self.assertFalse(self.pedir("GET", "/api/calor?lat=38.7&lon=-9.1")[1]["cobertura"])
+        for ruim in ("lat=abc&lon=1", "lat=nan&lon=1", "lat=91&lon=1", "lat=-23"):
+            self.assertEqual(self.pedir("GET", "/api/calor?" + ruim)[0], 400, ruim)
+
     def test_administracao(self):
         self.banco.gravar_observacao(1, BOLETIM)
         self.pedir("POST", "/api/medicoes", {"umidade": 1})

@@ -10,7 +10,8 @@ A região configurada costuma indicar onde você mora. Por isso, trate o banco e
 |---|---|---|
 | Banco SQLite, no servidor | regiões já configuradas, previsões, boletins de aeroporto e as suas medições | a **Administração** apaga previsões e boletins; `tempestade apagar-medicoes --sim` apaga as medições da região configurada; `tempestade apagar-tudo --sim` apaga tudo, de todos os lugares |
 | Pasta `mapa`, no servidor | imagens do mapa da região configurada | são apagadas quando vencem ou quando você troca de região |
-| Navegador (`localStorage`) | até 6 regiões recentes, o intervalo de atualização, o tema (Missão ou Globo) e a vista central do tema Globo (Globo ou Mapa) | limpe os dados do site no navegador |
+| Pasta `calor`, no servidor | as 24 últimas grades de temperatura da América do Sul, iguais para qualquer região | são trocadas a cada hora; apague a pasta para remover tudo |
+| Navegador (`localStorage`) | até 6 regiões recentes, o intervalo de atualização, o tema (Missão ou Globo) a vista central de cada tema (Globo, Mapa ou Relevo 3D), a malha do calor e se os nomes aparecem no relevo | limpe os dados do site no navegador |
 
 O tema e a vista valem só para aquele navegador. A escolha tem efeito imediato e não é enviada ao servidor.
 
@@ -28,8 +29,11 @@ Para funcionar, o servidor do painel consulta serviços de terceiros, que veem o
 |---|---|
 | Open-Meteo | o nome digitado na busca e as coordenadas arredondadas para cerca de 1 km |
 | Aviation Weather Center (NOAA) | uma área de pelo menos 200 km, centrada nas coordenadas arredondadas para cerca de 1 km |
+| Aviation Weather Center (NOAA), com o calor aberto | uma área de 3° de lado (cerca de 330 km) que contém o lugar visto e começa num grau inteiro |
+| INPE | nada sobre a região: o arquivo cobre a América do Sul inteira |
 | INMET e Defesa Civil (IDAP) | nada sobre a região: a lista completa é filtrada no seu computador |
 | NASA GIBS, RainViewer e Esri | a parte do mapa que está na tela, dentro da região |
+| Terrain Tiles (AWS) e OpenFreeMap | os blocos de terreno e de ruas do lugar visto no relevo 3D; ao aproximar, cada bloco tem de 2 a 5 km de lado |
 
 O navegador impede que a página se conecte a qualquer endereço que não seja o do próprio painel (`Content-Security-Policy`).
 

@@ -30,6 +30,7 @@ Version: $versao
 Architecture: all
 Maintainer: Colaboradores do painel-tempestade <64697700+richartzCoffee@users.noreply.github.com>
 Depends: python3 (>= 3.11), tzdata, ca-certificates
+Suggests: python3-h5py
 Section: science
 Priority: optional
 Homepage: https://github.com/richartzCoffee/painel-tempestade
