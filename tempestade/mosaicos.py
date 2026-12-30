@@ -17,7 +17,7 @@ import urllib.request
 from collections import deque
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPException, HTTPSConnection, IncompleteRead
 from pathlib import Path
 
 from .rede import AGENTE, Cache, FonteIndisponivel
@@ -137,6 +137,19 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 _http = urllib.request.build_opener(_SemRedirecionamento())
 
 
+def _ler(resposta, limite):
+    """Até `limite` bytes. `read` com limite não avisa quando a conexão cai antes do fim."""
+    dados = resposta.read(limite)
+    if getattr(resposta, "length", None) and len(dados) < limite:
+        raise IncompleteRead(dados, resposta.length)
+    return dados
+
+
+def _usa_proxy(url):
+    """Se o sistema manda este endereço por um proxy. Nesse caso, quem baixa é o urllib."""
+    return bool(urllib.request.getproxies().get("https")) and not urllib.request.proxy_bypass(urllib.parse.urlsplit(url).netloc)
+
+
 class _Conexoes:
     """Reusa conexões HTTPS: abrir uma por bloco custa o triplo do tempo numa fonte distante."""
 
@@ -164,10 +177,11 @@ class _Conexoes:
             try:
                 conexao.request("GET", partes.path, headers={"User-Agent": AGENTE})
                 resposta = conexao.getresponse()
-                dados = resposta.read(limite)
-            except (OSError, HTTPException):
+                dados = _ler(resposta, limite)
+            except (OSError, HTTPException) as erro:
                 conexao.close()
-                if usada:
+                # Fonte lenta ou bloco cortado não se resolvem com outra conexão guardada.
+                if usada and not isinstance(erro, (TimeoutError, IncompleteRead)):
                     continue  # A fonte fechou a conexão guardada. Tentar com outra.
                 raise
             if resposta.isclosed() and not resposta.will_close:
@@ -353,13 +367,13 @@ class Mosaicos:
         pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE})
         with self._ritmos[ritmo].vez():
             try:
-                if ritmo in ("relevo", "ruas"):
+                if ritmo in ("relevo", "ruas") and not _usa_proxy(url):
                     codigo, dados = _conexoes.baixar(url, LIMITE_IMAGEM + 1)
                     if codigo != 200:
                         raise urllib.error.HTTPError(url, codigo, "", {}, None)
                 else:
                     with _http.open(pedido, timeout=12) as resposta:
-                        dados = resposta.read(LIMITE_IMAGEM + 1)
+                        dados = _ler(resposta, LIMITE_IMAGEM + 1)
             except urllib.error.HTTPError as erro:
                 erro.close()
                 if erro.code in (403, 429):

@@ -426,9 +426,10 @@ function iniciarRelevo() {
     ocupado(true);
     const {lista, xa, ya, colunas, linhas} = blocosDe(j, z);
     const chavesRuas = blocosDe(j, ruas).lista.map(l => l[2]);
+    const simples = Math.max(9, z - 2);  // Longe da região, o servidor só atende a partir do zoom 9.
     // Primeiro um terreno simples, depois o detalhe e por fim as ruas. O que sobrou de outro lugar espera.
-    vagas.antes = [...[...blocosDe(j, z - 2).lista, ...lista].map(l => "/mapa/relevo/atual/" + l[2]), ...chavesRuas.map(c => "/mapa/ruas/atual/" + c)];
-    if (!janela || lado > janela.lado || foraDaJanela(x0, y0)) mostrarPrevia(j, z - 2, lista);
+    vagas.antes = [...[...blocosDe(j, simples).lista, ...lista].map(l => "/mapa/relevo/atual/" + l[2]), ...chavesRuas.map(c => "/mapa/ruas/atual/" + c)];
+    if (!janela || lado > janela.lado || foraDaJanela(x0, y0)) mostrarPrevia(j, simples, lista);
     const alturas = lista.map(([, , chave]) => blocoRelevo(chave)), vetores = chavesRuas.map(blocoRuas);
     const lidos = await Promise.allSettled(alturas);
     if (carregando !== minha) return;
@@ -1141,11 +1142,11 @@ function iniciarRelevo() {
       const t = quadro?.valores?.[celulaCalor(dados.grade, lat, lon)];
       const fora = Math.max(Math.abs(x), Math.abs(y)) > janela.lado / 2;
       if (fora) return fecharFicha();
-      const firme = terraFirme(x, y), perto = nomePerto(x, y);
+      const firme = terraFirme(x, y), falta = !janela.agua && janela.incompleta && !valida(x, y), perto = nomePerto(x, y);
       const graus = (v, a, b) => numero(Math.abs(v), 3) + "° " + (v < 0 ? a : b);
       conteudo = elemento("div", null, "ficha-estacao");
-      conteudo.append(elemento("h3", firme ? (perto ? "Perto de " + perto : "Terreno") : "Água"), elemento("p", graus(lat, "S", "N") + " · " + graus(lon, "O", "L")),
-        elemento("strong", "Estimativa · " + (!firme ? "não exibida sobre a água" : Number.isFinite(t) ? grausCalor(t) : "sem dados")),
+      conteudo.append(elemento("h3", firme ? (perto ? "Perto de " + perto : "Terreno") : falta ? "Sem dados de terreno" : "Água"), elemento("p", graus(lat, "S", "N") + " · " + graus(lon, "O", "L")),
+        elemento("strong", "Estimativa · " + (falta ? "não exibida sem o terreno" : !firme ? "não exibida sobre a água" : Number.isFinite(t) ? grausCalor(t) : "sem dados")),
         elemento("p", "INPE (SAMeT)" + (quadro ? " · " + dataCurta.format(quadro.tempo) : "") + " · célula de 5 km"),
         ...firme && Number.isFinite(fina) ? [elemento("strong", "Malha de " + malha.nome() + " · " + grausCalor(fina)), elemento("p", "Estimativa do painel")] : [],
         elemento("strong", "Altitude · " + (valida(x, y) ? numero(altitude(x, y)) + " m" : "sem dados")),

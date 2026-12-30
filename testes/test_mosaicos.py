@@ -128,6 +128,16 @@ class Mapa(SemRede):
             self.mapa.obter(SP, "escuro", "atual", *TILE)
         self.assertFalse(self.pasta.exists())
 
+    def test_relevo_pelo_proxy_do_sistema(self):
+        self.imagens.side_effect = lambda *a, **k: Resposta(PNG)
+        self.blocos.side_effect = lambda *_: (200, PNG)
+        with patch.dict(os.environ, {"https_proxy": "http://proxy.exemplo:3128", "no_proxy": ""}):
+            self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2322)
+            self.assertEqual((self.imagens.call_count, self.blocos.call_count), (1, 0))
+            with patch.dict(os.environ, {"no_proxy": "s3.amazonaws.com"}):
+                self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2323)
+        self.assertEqual((self.imagens.call_count, self.blocos.call_count), (1, 1))
+
     def test_codigo_de_erro_do_relevo(self):
         self.blocos.side_effect = lambda *_: (404, b"")
         with self.assertRaises(FonteIndisponivel):
@@ -165,3 +175,41 @@ class Conexoes(unittest.TestCase):
         self.assertNotEqual(portas[3], portas[2])
         self.assertEqual(c.baixar(base + "/a", 2), (200, b"ab"))  # Acima do limite, a conexão não volta.
         self.assertEqual(c._livres[base[7:]], [])
+
+    def test_bloco_cortado_e_fonte_lenta(self):
+        pedidos, soltar = [], threading.Event()
+
+        class Fonte(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                pedidos.append(self.path)
+                if self.path == "/lenta":
+                    soltar.wait(5)
+                    self.close_connection = True
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", "1000" if self.path == "/cortado" else "3")
+                self.end_headers()
+                self.wfile.write(b"abc")
+                self.close_connection = self.path == "/cortado"
+
+            def log_message(self, *_):
+                pass
+
+        fonte = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fonte)
+        threading.Thread(target=fonte.serve_forever, daemon=True).start()
+        self.addCleanup(fonte.server_close)
+        self.addCleanup(fonte.shutdown)
+        self.addCleanup(soltar.set)
+        maquina = "127.0.0.1:%d" % fonte.server_port
+        c, base = mosaicos._Conexoes(), "http://" + maquina
+        with patch.object(mosaicos, "HTTPSConnection", lambda m, timeout: http.client.HTTPConnection(m, timeout=0.3)):
+            with self.assertRaises(http.client.IncompleteRead):
+                c.baixar(base + "/cortado", 5000)
+            guardadas = [http.client.HTTPConnection(maquina, timeout=0.3) for _ in range(3)]
+            c._livres[maquina] = [(g, time.monotonic()) for g in guardadas]
+            with self.assertRaises(TimeoutError):
+                c.baixar(base + "/lenta", 9)
+        self.assertEqual(pedidos.count("/lenta"), 1)  # As outras conexões guardadas não repetem a espera.
+        self.assertEqual(len(c._livres[maquina]), 2)
