@@ -12,11 +12,12 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import deque
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from http.client import HTTPException
+from http.client import HTTPException, HTTPSConnection, IncompleteRead
 from pathlib import Path
 
 from .rede import AGENTE, Cache, FonteIndisponivel
@@ -44,6 +45,7 @@ SATELITES = {
 }
 RADAR = "https://api.rainviewer.com/public/weather-maps.json"
 QUADROS_RADAR = 13
+VALIDADE_RELEVO = 180 * 24 * HORA  # O terreno não muda.
 ZOOM_BASE = 13
 ZOOM_RUAS = 14
 ZOOM_RADAR = 7
@@ -135,13 +137,71 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 _http = urllib.request.build_opener(_SemRedirecionamento())
 
 
+def _ler(resposta, limite):
+    """Até `limite` bytes. `read` com limite não avisa quando a conexão cai antes do fim."""
+    dados = resposta.read(limite)
+    if getattr(resposta, "length", None) and len(dados) < limite:
+        raise IncompleteRead(dados, resposta.length)
+    return dados
+
+
+def _usa_proxy(url):
+    """Se o sistema manda este endereço por um proxy. Nesse caso, quem baixa é o urllib."""
+    return bool(urllib.request.getproxies().get("https")) and not urllib.request.proxy_bypass(urllib.parse.urlsplit(url).netloc)
+
+
+class _Conexoes:
+    """Reusa conexões HTTPS: abrir uma por bloco custa o triplo do tempo numa fonte distante."""
+
+    OCIOSA = 15  # Segundos. Depois disso a fonte costuma fechar a conexão.
+
+    def __init__(self):
+        self._livres = {}
+        self._trava = threading.Lock()
+
+    def _pegar(self, maquina):
+        with self._trava:
+            livres = self._livres.setdefault(maquina, [])
+            while livres:
+                conexao, desde = livres.pop()
+                if time.monotonic() - desde < self.OCIOSA:
+                    return conexao, True
+                conexao.close()
+        return HTTPSConnection(maquina, timeout=12), False
+
+    def baixar(self, url, limite):
+        """(código HTTP, até `limite` bytes). Não segue redirecionamento."""
+        partes = urllib.parse.urlsplit(url)
+        while True:
+            conexao, usada = self._pegar(partes.netloc)
+            try:
+                conexao.request("GET", partes.path, headers={"User-Agent": AGENTE})
+                resposta = conexao.getresponse()
+                dados = _ler(resposta, limite)
+            except (OSError, HTTPException) as erro:
+                conexao.close()
+                # Fonte lenta ou bloco cortado não se resolvem com outra conexão guardada.
+                if usada and not isinstance(erro, (TimeoutError, IncompleteRead)):
+                    continue  # A fonte fechou a conexão guardada. Tentar com outra.
+                raise
+            if resposta.isclosed() and not resposta.will_close:
+                with self._trava:
+                    self._livres[partes.netloc].append((conexao, time.monotonic()))
+            else:
+                conexao.close()
+            return resposta.status, dados
+
+
+_conexoes = _Conexoes()
+
+
 class Mosaicos:
     def __init__(self, pasta, limite_bytes):
         self.pasta = Path(pasta)
         self.limite_bytes = limite_bytes
         # O RainViewer aceita 100 pedidos por minuto e por endereço.
         self._ritmos = {"radar": _Ritmo(90), "satelite": _Ritmo(300),
-                        "base": _Ritmo(300), "relevo": _Ritmo(400), "ruas": _Ritmo(400)}
+                        "base": _Ritmo(300), "relevo": _Ritmo(900, 12), "ruas": _Ritmo(600)}
         # A memória junta pedidos iguais e simultâneos. O disco guarda o resto.
         self._memoria = Cache(300, 5 * 60)
         self._radar = Cache(1, 2 * 60)
@@ -196,7 +256,7 @@ class Mosaicos:
             if camada == "ruas":
                 return self._url_ruas, "ruas", ZOOM_RUAS, 7 * 24 * HORA
             if camada == "relevo":
-                return (lambda: BASES[camada]), "relevo", ZOOM_BASE, 7 * 24 * HORA
+                return (lambda: BASES[camada]), "relevo", ZOOM_BASE, VALIDADE_RELEVO
             return (lambda: BASES[camada]), "base", ZOOM_BASE, 24 * HORA
         if camada == "radar" and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", momento):
             return (lambda: self._url_radar(momento)), "radar", ZOOM_RADAR, 3 * HORA
@@ -281,7 +341,8 @@ class Mosaicos:
         agora = time.time()
         arquivos = []
         for data, tamanho, arquivo in self._arquivos():
-            if agora - data > (7 * 24 * HORA if arquivo.parts[-3] in BASES else 4 * HORA):
+            camada = arquivo.parts[-3]
+            if agora - data > (VALIDADE_RELEVO if camada == "relevo" else 7 * 24 * HORA if camada in BASES else 4 * HORA):
                 arquivo.unlink(missing_ok=True)
             else:
                 arquivos.append((data, tamanho, arquivo))
@@ -306,8 +367,13 @@ class Mosaicos:
         pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE})
         with self._ritmos[ritmo].vez():
             try:
-                with _http.open(pedido, timeout=12) as resposta:
-                    dados = resposta.read(LIMITE_IMAGEM + 1)
+                if ritmo in ("relevo", "ruas") and not _usa_proxy(url):
+                    codigo, dados = _conexoes.baixar(url, LIMITE_IMAGEM + 1)
+                    if codigo != 200:
+                        raise urllib.error.HTTPError(url, codigo, "", {}, None)
+                else:
+                    with _http.open(pedido, timeout=12) as resposta:
+                        dados = _ler(resposta, LIMITE_IMAGEM + 1)
             except urllib.error.HTTPError as erro:
                 erro.close()
                 if erro.code in (403, 429):
