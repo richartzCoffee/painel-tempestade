@@ -70,6 +70,7 @@ class Aplicacao:
         self.coletor = coletor
         self.mosaicos = mosaicos
         self.calor = calor
+        self._repartir()
 
     def local(self):
         local = self.banco.local_monitorado()
@@ -86,11 +87,16 @@ class Aplicacao:
     def admin(self):
         guarda = self.banco.retencao
         return {"configuracao": guarda.configuracao(), "limites": retencao.LIMITES,
-                "uso": {**guarda.uso(), "imagens_bytes": self.mosaicos.tamanho()}}
+                "uso": {**guarda.uso(), "imagens_bytes": self.mosaicos.tamanho(),
+                        "calor_bytes": self.calor.tamanho()}}
+
+    def _repartir(self):
+        limite = self.banco.retencao.configuracao()["limite_mb"]
+        self.mosaicos.limite_bytes = retencao.dividir_imagens(limite, self.calor)
 
     def configurar(self, dados):
         self.banco.retencao.configurar(dados)
-        self.mosaicos.limite_bytes = retencao.espaco_imagens(dados["limite_mb"])
+        self._repartir()
         self.mosaicos.descartar()
         self.banco.retencao.limpar()
         return self.admin()

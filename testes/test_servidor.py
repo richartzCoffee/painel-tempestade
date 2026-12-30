@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from tempestade import coletor, consulta
 from tempestade.banco import Banco
-from tempestade.fontes import defesacivil, inmet, metar, openmeteo
+from tempestade.fontes import defesacivil, inmet, metar, openmeteo, samet
 from tempestade.rede import FonteIndisponivel
 from tempestade.servidor import Servidor
 
@@ -152,7 +152,8 @@ class API(ComBanco):
         nova = {"guardar": False, "limite_mb": 50, "limite_dias": 30}
         codigo, dados = self.pedir("POST", "/api/admin", nova)
         self.assertEqual((codigo, dados["configuracao"]), (200, nova))
-        self.assertEqual(self.servidor.aplicacao.mosaicos.limite_bytes, 20_000_000)
+        self.assertEqual(self.servidor.aplicacao.mosaicos.limite_bytes, 20_000_000 - 7 * samet.BYTES)
+        self.assertEqual(self.servidor.aplicacao.calor.quantas, 7)
         for ruim in ({}, {**nova, "limite_mb": 1}, {**nova, "limite_dias": "30"}, {**nova, "guardar": 1},
                      {**nova, "limite_mb": True}, {**nova, "outro": 1}):
             self.assertEqual(self.pedir("POST", "/api/admin", ruim)[0], 400, ruim)

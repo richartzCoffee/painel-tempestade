@@ -178,7 +178,8 @@ const calor = (() => {
     } finally {
       buscando = false;
     }
-    proxima = pedido !== centro ? 0 : inicio + (erro ? 30000 : dados?.preparando ? 10000 : dados?.fontes?.metar?.erro ? 60000 : 600000);
+    proxima = pedido !== centro ? 0 : inicio + (erro ? 30000 : dados?.preparando ? 10000 :
+      dados?.fontes?.samet?.erro || dados?.fontes?.metar?.erro ? 60000 : 600000);
     receber?.(dados, erro);
     consultar();
   }
@@ -289,6 +290,8 @@ function iniciarRelevo() {
 
   // Janela: o quadrado de terreno carregado. Ela muda de lugar e de detalhe com a câmera.
   let janela = null, carregando = null, revisao;
+  // Onde abrir a primeira janela, e a espera depois de uma falha.
+  let partida = null, tentativa, pausa = 15000, esperarAte = 0;
   let gl, programa, locais, recursos, anisotropia, indices, visivel = false, quadroPedido = 0;
   let dados, erro = "", escolhido = -1, tocando = false, ciclo;
   let incompleto = "", comNomes = lerGuardado("tempestade.nomes") !== false;
@@ -412,7 +415,7 @@ function iniciarRelevo() {
     const minha = carregando = j;
     ocupado(true);
     const {lista, xa, ya, colunas, linhas} = blocosDe(j, z);
-    const vetores = blocosDe(j, ruas).lista.map(([, , chave]) => blocoRuas(chave));
+    const chavesRuas = blocosDe(j, ruas).lista.map(l => l[2]), vetores = chavesRuas.map(blocoRuas);
     const lidos = await Promise.allSettled(lista.map(([, , chave]) => blocoRelevo(chave)));
     if (carregando !== minha) return;
     const falharam = lidos.filter(r => r.status === "rejected").length;
@@ -422,11 +425,12 @@ function iniciarRelevo() {
       ocupado(false);
       incompleto = "Relevo indisponível neste local.";
       if (janela) {
-        // Volta ao terreno que existe, em vez de tentar sem parar.
+        // Volta ao terreno que existe e espera antes de tentar de novo.
         [camera.x, camera.y] = [0, 0];
         pedir();
-        agendar();
-      } else mensagem("Não foi possível carregar o relevo.", true);
+      } else mensagem("Não foi possível carregar o relevo. Nova tentativa em instantes.", true);
+      esperarAte = Date.now() + pausa;
+      tentarDepois();
       return idade();
     }
     j.largura = colunas * 256;
@@ -442,6 +446,7 @@ function iniciarRelevo() {
       j.validas = Uint8Array.from(j.h, v => Number.isNaN(v) ? 0 : 1);
       for (let i = 0; i < j.h.length; i++) if (Number.isNaN(j.h[i])) j.h[i] = 0;
     }
+    j.faltam = lista.filter((_, i) => lidos[i].status === "rejected").map(l => [blocoRelevo, l[2]]);
     incompleto = falharam ? "Relevo incompleto." : "";
     trocarJanela(j);
     carregando = null;
@@ -454,22 +459,59 @@ function iniciarRelevo() {
     if (janela !== j) return;
     fontes.atualizar("ruas", {falhou: prontas.some(r => r.status === "rejected")});
     j.blocos = prontas.filter(r => r.status === "fulfilled").map(r => r.value);
+    j.faltam.push(...chavesRuas.filter((_, i) => prontas[i].status === "rejected").map(chave => [blocoRuas, chave]));
+    if (j.faltam.length) tentarDepois();
+    else {
+      clearTimeout(tentativa);
+      pausa = 15000;
+    }
     prepararNomes();
     if (recursos) pintarRuas();
     pedir();
   }
 
+  // A pausa dobra a cada falha, de 15 s até 5 min.
+  function tentarDepois() {
+    clearTimeout(tentativa);
+    tentativa = setTimeout(tentar, pausa);
+    pausa = Math.min(300000, pausa * 2);
+  }
+  async function tentar() {
+    clearTimeout(tentativa);
+    esperarAte = 0;
+    if (!aceita || !visivel || carregando) return;
+    if (!janela) return abrirJanela();
+    const j = janela;
+    if (j.faltam.length) {
+      // Só vale refazer a janela se algum bloco que faltava chegou.
+      const novos = await Promise.allSettled(j.faltam.map(([baixar, chave]) => baixar(chave)));
+      if (janela !== j || carregando) return;
+      if (novos.some(r => r.status === "fulfilled")) return carregarJanela(j.nivel, j.x0, j.y0);
+      tentarDepois();
+    }
+    revisar();
+  }
+  function abrirJanela() {
+    carregarJanela(nivelIdeal(), ...(partida || mundo(lugar.lat, lugar.lon)));
+  }
+
   function trocarJanela(j) {
     if (janela) {
-      const [x, y] = paraMundo(camera.x, camera.y);
-      camera.x = (x - j.x0) * j.k;
-      camera.y = (j.y0 - y) * j.k;
+      const converter = p => {
+        const [x, y] = paraMundo(...p);
+        return [(x - j.x0) * j.k, (j.y0 - y) * j.k];
+      };
+      [camera.x, camera.y] = converter([camera.x, camera.y]);
+      // O ponto preso ao dedo ou ao zoom também passa para as medidas da janela nova.
+      if (agarrado) agarrado = converter(agarrado);
+      if (animacao?.ponto) animacao.ponto = converter(animacao.ponto);
     }
     janela = j;
     placas = [];
     nomesDeRua = [];
     apagarRecursos();
-    camera.z = altitude(camera.x, camera.y);
+    // No meio de um gesto a altura não muda: a câmera se assenta quando ele acaba.
+    if (!toques.size && !animacao) camera.z = altitude(camera.x, camera.y);
   }
 
   function nivelIdeal() {
@@ -485,7 +527,7 @@ function iniciarRelevo() {
     if (!visivel || !janela) return;
     const nivel = nivelIdeal(), [x, y] = paraMundo(camera.x, camera.y), alvo = carregando || janela;
     const longe = Math.max(Math.abs(x - alvo.x0), Math.abs(y - alvo.y0)) * alvo.k > alvo.lado * .2;
-    if (nivel !== alvo.nivel || longe) carregarJanela(nivel, x, y);
+    if ((nivel !== alvo.nivel || longe) && Date.now() >= esperarAte) carregarJanela(nivel, x, y);
     const [lat, lon] = grausDe(x, y), meio = niveisRelevo[nivel].lado / 2 / 111320;
     calor.levar(lat, lon, meio);
   }
@@ -504,7 +546,12 @@ function iniciarRelevo() {
     fecharFicha();
     const [x, y] = mundo(lat, lon);
     camera.distancia = distancia;
-    if (!janela) return;
+    esperarAte = 0;
+    if (!janela) {
+      partida = [x, y];
+      if (aceita) abrirJanela();
+      return;
+    }
     [camera.x, camera.y] = deMundo(x, y);
     camera.z = altitude(camera.x, camera.y);
     // Fora do terreno carregado não há o que mostrar: a janela nova assume quando chegar.
@@ -1428,6 +1475,7 @@ function iniciarRelevo() {
     tamanho(false);
   };
   new ResizeObserver(pedir).observe(cena);
+  addEventListener("online", tentar);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) reproduzir(false);
   });
@@ -1446,8 +1494,9 @@ function iniciarRelevo() {
       if (!ativa) reproduzir(false);
       calor.ouvir(receber, ativa);
       if (ativa && aceita) {
-        if (!janela && !carregando) carregarJanela(nivelIdeal(), ...mundo(lugar.lat, lugar.lon));
+        if (!janela && !carregando) abrirJanela();
         else agendar();
+        if (janela?.faltam.length) tentar();
         pedir();
       }
     }

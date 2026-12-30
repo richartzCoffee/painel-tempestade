@@ -95,7 +95,8 @@ function criarCalorMapa(mapa) {
     if (grade) {
       const {lat0, lon0, passo, linhas, colunas} = grade, sul = lat0 - passo / 2, oeste = lon0 - passo / 2;
       const limites = L.latLngBounds([sul, oeste], [sul + passo * linhas, oeste + passo * colunas]);
-      if (aproximar && mapa.getSize().x) {
+      // Um recorte de outro lugar, ainda do relevo, não pode puxar o mapa.
+      if (aproximar && mapa.getSize().x && limites.contains(mapa.getCenter().wrap())) {
         const zoom = mapa.getBoundsZoom(limites, false, [40, 90]);
         if (zoom > mapa.getZoom()) mapa.setView(limites.getCenter(), zoom, {animate: false});
         aproximar = false;
@@ -143,10 +144,12 @@ function criarReprodutor(mapa, opcoes) {
   let visivel = false, dadosCalor, erroCalor;
   // O recorte do INPE acompanha o mapa quando ele sai da área carregada.
   mapa.on("moveend", () => {
-    if (nome !== "calor" || !visivel || !dadosCalor) return;
+    if (nome === "calor" && visivel && dadosCalor) acompanhar();
+  });
+  function acompanhar() {
     const {lat, lng} = mapa.getCenter().wrap(), area = mapa.getBounds();
     calor.levar(lat, lng, Math.min(.3, (area.getNorth() - area.getSouth()) / 2));
-  });
+  }
 
   function idade() {
     if (nome === "calor") aviso("aviso-calor", avisosCalor(dadosCalor, exibido?.quadro, erroCalor));
@@ -326,6 +329,8 @@ function criarReprodutor(mapa, opcoes) {
   function exibir(ativa) {
     visivel = ativa;
     if (!ativa && nome === "calor") reproduzir(false);
+    // O relevo pode ter levado o recorte a outro lugar.
+    if (ativa && nome === "calor") acompanhar();
     calor.ouvir(receberCalor, ativa && nome === "calor");
   }
 

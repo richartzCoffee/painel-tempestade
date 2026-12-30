@@ -275,13 +275,14 @@ function iniciarMapa() {
   }
   ampliar.onclick = () => {
     if (dialogo.open) return dialogo.close();
-    tema.mostrarMapa();
     dialogo.append($("regional"));
     dialogo.showModal();
+    imagens.exibir(true);  // No tema Globo, o mapa só aparece enquanto está ampliado.
     tamanho(true);
   };
   dialogo.onclose = () => {
     $("lugar-mapa").append($("regional"));
+    imagens.exibir(document.documentElement.dataset.centro === "mapa");
     tamanho(false);
   };
   new ResizeObserver(() => mapa.invalidateSize({animate: false})).observe($("mapa"));

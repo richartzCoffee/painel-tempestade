@@ -102,7 +102,7 @@ Em **Malha** você escolhe quadros de 2,5 km, 1 km ou 500 m. O painel calcula es
 
 ### Escolher o que guardar
 
-O botão **Ajustes**, no menu lateral (embaixo, no celular), abre a **Administração**. Nela você liga ou desliga a gravação do histórico e define um limite de espaço (500 MB, se você não mudar) e um de tempo (365 dias). Ao passar de um deles, o painel apaga primeiro o que for mais antigo. As suas medições próprias nunca são apagadas sozinhas.
+O botão **Ajustes**, no menu lateral (embaixo, no celular), abre a **Administração**. Nela você liga ou desliga a gravação do histórico e define um limite de espaço (500 MB, se você não mudar) e um de tempo (365 dias). Ao passar de um deles, o painel apaga primeiro o que for mais antigo. As suas medições próprias nunca são apagadas sozinhas. Com limite abaixo de 162 MB, o mapa de calor guarda menos de 24 horas.
 
 ### Registrar as suas medições
 

@@ -69,6 +69,33 @@ class Estimativa(SemRede):
         self.coletar(H17, None)
         self.assertEqual(self.calor._proxima(self.agora())[0], H17 - samet.HORA)
 
+    def test_arquivo_defeituoso_nao_segura_as_outras_horas(self):
+        with patch.object(samet, "_baixar", side_effect=ValueError()):
+            self.calor._coletar(H17)
+        self.assertTrue(self.calor.obter(*SP)["fontes"]["samet"]["erro"])
+        self.assertEqual(self.calor._proxima(self.agora())[0], H17 - samet.HORA)
+        self.coletar(H17 - samet.HORA, 20)
+        self.assertIsNone(self.calor.obter(*SP)["fontes"]["samet"]["erro"])
+        # Três defeitos seguidos indicam problema no leitor: aí o coletor espera.
+        with patch.object(samet, "_baixar", side_effect=ValueError()):
+            for i in range(2, 5):
+                self.calor._coletar(H17 - i * samet.HORA)
+        self.assertGreater(self.calor.tentar_em, time.monotonic())
+
+    def test_falha_de_rede_da_a_vez_a_outra_hora(self):
+        with patch.object(samet, "_baixar", side_effect=FonteIndisponivel("fora")):
+            self.calor._coletar(H17)
+        self.calor.tentar_em = 0
+        self.assertEqual(self.calor._proxima(self.agora())[0], H17 - samet.HORA)
+
+    def test_limite_de_espaco_guarda_as_horas_mais_recentes(self):
+        self.coletar(H17, 30)
+        self.coletar(H17 - 5 * samet.HORA, 20)
+        self.assertEqual(self.calor.tamanho(), 2 * samet.BYTES)
+        self.assertEqual(self.calor.limitar(3 * samet.BYTES + 9), 3 * samet.BYTES)
+        self.assertEqual([a.name for a in self.pasta.iterdir()], ["2026122917.i16"])
+        self.assertEqual(self.calor.limitar(0), samet.BYTES)
+
     def test_falha_e_informada(self):
         with patch.object(samet, "_baixar", side_effect=FonteIndisponivel("fora")):
             self.calor._coletar(H17)

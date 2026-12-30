@@ -25,6 +25,7 @@ from ..rede import AGENTE, FonteIndisponivel, agora_utc
 URL = "https://ftp.cptec.inpe.br/modelos/tempo/SAMeT/HOURLY/%Y/%m/%d/SAMeT_CPTEC_%Y%m%d%H.nc"
 RAIO = 0.6  # Graus para cada lado do ponto pedido.
 HORA = timedelta(hours=1)
+HORAS = 24
 ATRASO = HORA + timedelta(minutes=8)  # O arquivo de HH sai perto de HH+1:06.
 TEM_LEITOR = importlib.util.find_spec("h5py") is not None
 
@@ -98,9 +99,9 @@ def _iso(hora):
     return hora.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _horas(agora):
+def _horas(agora, quantas=HORAS):
     ultima = (agora - ATRASO).replace(minute=0, second=0, microsecond=0)
-    return [ultima - i * HORA for i in range(24)]
+    return [ultima - i * HORA for i in range(quantas)]
 
 
 class Calor:
@@ -111,7 +112,10 @@ class Calor:
         self.trava = threading.Lock()
         self.acordar = threading.Event()
         self.prontas = set()
-        self.ausentes = {}
+        self.ausentes = {}  # Hora: quando foi vista sem arquivo, ou com um arquivo defeituoso.
+        self.falhas = {}  # Hora: tentativas que falharam na rede ou no disco.
+        self.defeitos = 0  # Arquivos defeituosos em sequência.
+        self.quantas = HORAS
         self.atualizado = self.erro = None
         self.uso = self.tentar_em = 0
         self.repetir = 60
@@ -130,14 +134,27 @@ class Calor:
             else:
                 arquivo.unlink(missing_ok=True)
 
+    def limitar(self, espaco):
+        """Guarda só as horas mais recentes que cabem em `espaco` bytes. Devolve quanto elas ocupam."""
+        with self.trava:
+            self.quantas = max(1, min(HORAS, espaco // BYTES))
+            self._proxima(agora_utc())
+        self.acordar.set()
+        return self.quantas * BYTES
+
+    def tamanho(self):
+        with self.trava:
+            return len(self.prontas) * BYTES
+
     def _proxima(self, agora):
         """Sob a trava. Hora que já pode ser pedida e prazo até rever a fila."""
-        horas = _horas(agora)
+        horas = _horas(agora, self.quantas)
         for h in self.prontas - set(horas):
             self.prontas.discard(h)
             self._arquivo(h).unlink(missing_ok=True)
-        for h in self.ausentes.keys() - set(horas):
-            del self.ausentes[h]
+        for registro in (self.ausentes, self.falhas):
+            for h in registro.keys() - set(horas):
+                del registro[h]
         if not TEM_LEITOR:
             self.erro = SEM_LEITOR
             return None, 3600
@@ -145,6 +162,7 @@ class Calor:
         instante = time.monotonic()
         if instante < self.tentar_em:
             return None, min(espera, self.tentar_em - instante)
+        candidatas = []
         for i, hora in enumerate(horas):
             if hora in self.prontas:
                 continue
@@ -153,13 +171,14 @@ class Calor:
                 if falta > 0:
                     espera = min(espera, falta)
                     continue
-            return hora, espera
-        return None, espera
+            candidatas.append(hora)
+        # A hora que falhou vai para o fim da fila, para não segurar as outras.
+        return min(candidatas, key=lambda h: self.falhas.get(h, 0), default=None), espera
 
     def _coletar(self, hora):
         arquivo = self._arquivo(hora)
         temporario = arquivo.with_suffix(".tmp")
-        publicado, erro = False, None
+        publicado, erro, defeito = False, None, False
         try:
             self.pasta.mkdir(mode=0o700, parents=True, exist_ok=True)
             publicado = _baixar(hora, temporario)
@@ -167,21 +186,33 @@ class Calor:
                 temporario.replace(arquivo)
         except FonteIndisponivel as exc:
             erro = str(exc)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            erro = "Falha ao ler o arquivo do INPE."
+        except OSError:
+            erro = "Falha ao guardar o arquivo do INPE."
+        except (ValueError, subprocess.SubprocessError):
+            erro, defeito = "Falha ao ler o arquivo do INPE.", True
         finally:
             temporario.unlink(missing_ok=True)
         with self.trava:
+            if defeito:
+                self.ausentes[hora] = time.monotonic()
+                self.defeitos += 1
+                if self.defeitos < 3:
+                    # O defeito é deste arquivo. Com outras horas prontas, o mapa segue sem ela.
+                    self.erro = None if self.prontas else erro
+                    return
             self.erro = erro
             if erro:
+                self.falhas[hora] = self.falhas.get(hora, 0) + 1
                 self.tentar_em = time.monotonic() + self.repetir
                 self.repetir = min(1800, 2 * self.repetir)
                 return
             self.repetir = 60
+            self.defeitos = 0
             if not publicado:
                 self.ausentes[hora] = time.monotonic()
                 return
             self.ausentes.pop(hora, None)
+            self.falhas.pop(hora, None)
             self.prontas.add(hora)
             self.atualizado = _iso(agora_utc())
 
