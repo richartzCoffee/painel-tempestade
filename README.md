@@ -67,7 +67,7 @@ Depois, reinicie o painel. As 24 horas ocupam cerca de 32 MB em disco e só são
 Assim o painel liga junto com o computador. Baixe o arquivo `.deb` em [Releases](https://github.com/richartzCoffee/painel-tempestade/releases/latest) e, na pasta em que ele ficou, instale:
 
 ```bash
-sudo apt install ./tempestade_1.4.0_all.deb
+sudo apt install ./tempestade_1.4.1_all.deb
 ```
 
 Abra <http://localhost:8080>. O pacote é feito para o Debian 12, o Ubuntu 24.04 e versões mais novas. Para atualizar, instale o `.deb` novo do mesmo jeito: o banco é mantido.
