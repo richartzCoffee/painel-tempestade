@@ -18,6 +18,7 @@ function iniciarAdmin() {
     tabela("uso-admin", ["O que ocupa espaço", "Tamanho"], [
       [`Histórico: ${numero(uso.registros)} registros${desde}`, mb(uso.banco_bytes)],
       ["Imagens do mapa, que vencem sozinhas", mb(uso.imagens_bytes)],
+      ["Temperatura do INPE, trocada a cada hora", mb(uso.calor_bytes)],
       ["Livre no disco do servidor", numero(uso.livre_bytes / 1e9, 1) + " GB"]
     ]);
   }

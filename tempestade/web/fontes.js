@@ -31,6 +31,26 @@ const catalogo = {
     descricao: `${satelite?.semCor ? "Infravermelho" : "Nuvens e infravermelho"} do satélite ${satelite?.nome || "geoestacionário"}. Consulta a cada 10 min, com atraso de 40 a 90 min nas imagens.`,
     limite: 90, rotulo: satelite?.semCor ? "Imagem" : "Nuvens", detalhe: satelite?.semCor ? undefined : "Infravermelho", limiteObservacao: 90
   },
+  samet: {
+    nome: "INPE · SAMeT", url: "https://ftp.cptec.inpe.br/modelos/tempo/SAMeT/HOURLY/", tipo: "Estimado",
+    descricao: "Temperatura do ar por hora, em células de cerca de 5 km. INPE/CPTEC · Licença CC BY 4.0.",
+    limite: 180, rotulo: "Estimativa", sobDemanda: "Abra Calor ou Relevo 3D"
+  },
+  metar_calor: {
+    nome: "Aeroportos da área (METAR)", url: "https://aviationweather.gov/data/api/", tipo: "Medido",
+    descricao: "Temperatura medida por hora nos aeroportos, em graus inteiros. Aparece nos pinos do Calor e do Relevo 3D.",
+    sobDemanda: "Abra Calor ou Relevo 3D"
+  },
+  ruas: {
+    nome: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright", tipo: "Imagem",
+    descricao: "Ruas, bairros e localidades do Relevo 3D, pelo OpenFreeMap. © OpenMapTiles, dados © colaboradores do OpenStreetMap (ODbL).",
+    sobDemanda: "Abra o Relevo 3D"
+  },
+  terreno: {
+    nome: "Terrain Tiles", url: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", tipo: "Imagem",
+    descricao: "Altitudes de Mapzen/AWS, com dados de USGS SRTM/GMTED2010 e NOAA ETOPO1.",
+    sobDemanda: "Abra o Relevo 3D"
+  },
   esri: {
     nome: "Esri", url: "https://www.esri.com/", tipo: "Imagem",
     descricao: "Mapa de fundo e imagem do terreno. Sem atualização ao vivo."
@@ -75,7 +95,9 @@ function iniciarFontes() {
     const atrasada = (limite && agora - hora > limite * MINUTO) ||
       (detalhe && agora - observacao > limiteObservacao * MINUTO);
     let [estado, simbolo] = ["OK", "ok"];
-    if (linha.motivo) [estado, simbolo] = ["Não se aplica", "menos"];
+    const aguarda = falhou === undefined && catalogo[id].sobDemanda;
+    if (aguarda) [estado, simbolo] = ["Sob demanda", "hora"];
+    else if (linha.motivo) [estado, simbolo] = ["Não se aplica", "menos"];
     else if (falhou == null) [estado, simbolo] = ["Consultando", "hora"];
     else if (falhou || imagemFalhou || semHora) [estado, simbolo] = ["Falhou", "alto"];
     else if (atrasada) [estado, simbolo] = ["Atrasada", "hora"];
@@ -84,7 +106,8 @@ function iniciarFontes() {
       situacao.replaceChildren(icone(simbolo), estado);
     }
     let texto = limite ? rotulo + " · " + quando(hora) : "Data de atualização não informada";
-    if (linha.motivo) texto = linha.motivo;
+    if (aguarda) texto = aguarda;
+    else if (linha.motivo) texto = linha.motivo;
     else if (detalhe) texto += "\n" + detalhe + " · " + quando(observacao);
     if (tempos.textContent !== texto) tempos.textContent = texto;
   }

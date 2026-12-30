@@ -24,6 +24,10 @@ const explicacoes = {
   camadas: ["Radar, nuvens e infravermelho",
     "O radar mostra a intensidade da chuva num mosaico de vários radares. A camada Nuvens mostra o que o satélite vê. No infravermelho, cores quentes indicam topos de nuvem mais frios e altos, comuns em tempestades, mas nem toda nuvem fria é tempestade." +
     " O radar cobre só parte do mundo: a falta de cor pode ser falta de radar."],
+  calor: ["Calor",
+    "Cada cor é uma estimativa do INPE para uma célula de cerca de 5 km. O pino mostra a medição no aeroporto, com a hora da leitura. Na costa, a célula pode incluir parte do mar. A escala vale para as últimas 24 horas na área carregada, e muda quando você leva o mapa para outro lugar. Cinza indica falta de dados. Em Malha você escolhe quadros menores: o painel calcula cada um pela média das células vizinhas do INPE. Isso suaviza as cores, mas não é medição nova e não mostra o calor de uma rua."],
+  relevo: ["Relevo 3D",
+    "Arraste para mover o mapa a qualquer lugar da área do INPE. A roda do mouse, a pinça ou dois cliques aproximam. O botão direito, ou Ctrl e arrastar, gira e inclina. No teclado, use as setas para mover, Shift e setas para girar e + ou − para aproximar. As ruas menores aparecem ao aproximar. Clique no terreno para ver a estimativa e a altitude, e no pino para ver a medição. As sombras mostram só o relevo. O mar fica cinza. Só comparamos horários até 10 minutos de distância. Na hora mais recente, o pino pode trazer a última leitura disponível. Em Malha você escolhe quadros menores que os 5 km do INPE: o painel calcula cada um pela média das células vizinhas, então não é medição nova."],
   opacidade: ["Opacidade",
     "Controla quanto da imagem do tempo aparece sobre o mapa. Em 0% ela fica invisível e em 100% fica totalmente visível."],
   aeroporto: ["Aeroporto",

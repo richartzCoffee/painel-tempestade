@@ -28,8 +28,14 @@ def validar(dados):
 
 
 def espaco_imagens(limite_mb):
-    """Parte do limite que as imagens do mapa podem usar. O resto é do banco."""
+    """Parte do limite para as imagens do mapa e a temperatura. O resto é do banco."""
     return min(IMAGENS_MAXIMO, limite_mb * MB * 2 // 5)
+
+
+def dividir_imagens(limite_mb, calor):
+    """Da parte das imagens, até metade vai para as grades de temperatura. Devolve o resto."""
+    total = espaco_imagens(limite_mb)
+    return total - calor.limitar(total // 2)
 
 
 class Retencao:

@@ -96,6 +96,28 @@ class Mapa(SemRede):
                                           (-18, 179.5, 7, 64, 70, False), (89, 0, 7, 100, 0, True)):
             self.assertEqual(mosaicos.na_regiao(lat, lon, z, x, y), dentro, (lat, lon, z, x, y))
 
+    def test_relevo_em_toda_a_area_do_inpe(self):
+        self.imagens.side_effect = lambda *a, **k: Resposta(PNG)
+        self.assertEqual(self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2322)[2], 7 * 86400)
+        self.assertIn("terrarium/12/1517/2322.png", self.imagens.call_args.args[0].full_url)
+        self.mapa.obter(SP, "relevo", "atual", 12, 1365, 2083)  # Manaus, a mais de 500 km.
+        for z, x, y in ((14, 6069, 9291), (12, 1950, 1569), (8, 85, 130)):  # Zoom demais, Lisboa e zoom de menos.
+            with self.assertRaises(mosaicos.ForaDaRegiao):
+                self.mapa.obter(SP, "relevo", "atual", z, x, y)
+        with self.assertRaises(mosaicos.ForaDaRegiao):
+            self.mapa.obter(SP, "escuro", "atual", 12, 1365, 2083)
+
+    def test_ruas_usam_o_endereco_do_indice(self):
+        indice = {"tiles": ["https://tiles.openfreemap.org/planet/2026_pt/{z}/{x}/{y}.pbf"]}
+        self.imagens.side_effect = [Resposta(indice), Resposta(b"\x1aabc")]
+        self.assertEqual(self.mapa.obter(SP, "ruas", "atual", 14, 6069, 9291)[1], "application/x-protobuf")
+        self.assertEqual(self.imagens.call_args.args[0].full_url,
+                         "https://tiles.openfreemap.org/planet/2026_pt/14/6069/9291.pbf")
+        outra = mosaicos.Mosaicos(self.pasta / "outra", 10_000)
+        self.imagens.side_effect = [Resposta({"tiles": ["https://exemplo.com/{z}/{x}/{y}.pbf"]})]
+        with self.assertRaises(FonteIndisponivel):
+            outra.obter(SP, "ruas", "atual", 14, 6069, 9291)
+
     def test_resposta_que_nao_e_imagem(self):
         self.imagens.side_effect = [Resposta(b"<html>")]
         with self.assertRaises(FonteIndisponivel):

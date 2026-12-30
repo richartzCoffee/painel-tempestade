@@ -19,6 +19,8 @@
   <script defer src="/fontes.js"></script>
   <script defer src="/risco.js"></script>
   <script defer src="/previsao.js"></script>
+  <script defer src="/ruas.js"></script>
+  <script defer src="/relevo.js"></script>
   <script defer src="/imagens.js"></script>
   <script defer src="/mapa.js"></script>
   <script defer src="/observacoes.js"></script>
@@ -30,6 +32,7 @@
   <svg class="simbolos" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-tema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
     <symbol id="i-globo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5q7 3 14 0M5 17.5q7-3 14 0"/></symbol>
+    <symbol id="i-relevo" viewBox="0 0 24 24"><path d="m2 19 8-15 5 9 3-5 5 11ZM6 12l4-2 4 2m1 1 2 3"/></symbol>
     <symbol id="i-local" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
     <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4l-2 3m0-6v6h6m-6 3a8 8 0 0 0 14 4l2-3m0 6v-6h-6"/></symbol>
     <symbol id="i-hora" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
@@ -226,6 +229,7 @@
           <div class="vistas" role="group" aria-label="Visualização central">
             <button type="button" id="ver-globo" aria-controls="vista-globo" aria-pressed="true"><svg class="icone" aria-hidden="true"><use href="#i-globo"/></svg>Globo</button>
             <button type="button" id="ver-mapa" aria-controls="regional" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="#i-mapa"/></svg>Mapa</button>
+            <button type="button" id="ver-relevo" aria-controls="vista-relevo" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="#i-relevo"/></svg>Relevo 3D</button>
           </div>
           <div class="acoes-globo">
             <button type="button" id="girar-globo" aria-label="Pausar rotação" title="Pausar rotação"><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg></button>
@@ -239,6 +243,66 @@
           <div id="legenda-globo" hidden>
             <p>Uma coluna por hora · A altura indica o risco</p>
             <div><span class="n0">Baixo</span><span class="n1">Atenção</span><span class="n2">Alto</span><span class="n3">Muito alto</span></div>
+          </div>
+        </section>
+        <section class="painel" id="vista-relevo" aria-label="Relevo 3D e temperatura do ar">
+          <div class="barra-relevo">
+            <strong id="ampliacao">Relevo ampliado 2×</strong>
+            <span data-ajuda="relevo"></span>
+            <label class="campo-malha">Malha <select class="malha-calor"></select></label>
+            <div class="alturas" role="group" aria-label="Ampliação da altura">
+              <button type="button" data-altura="1" aria-pressed="false">1×</button>
+              <button type="button" data-altura="2" aria-pressed="true">2×</button>
+              <button type="button" data-altura="3" aria-pressed="false">3×</button>
+            </div>
+            <button type="button" id="nomes-relevo" aria-pressed="true" title="Mostrar ruas e bairros">Nomes</button>
+            <button type="button" class="quadrado" id="ampliar-relevo" aria-label="Ampliar relevo" title="Ampliar relevo" aria-haspopup="dialog" aria-controls="tela-relevo"><svg class="icone" aria-hidden="true"><use href="#i-expandir"/></svg></button>
+          </div>
+          <div class="cena">
+            <canvas id="relevo" role="img" tabindex="0" aria-label="Relevo 3D" aria-describedby="gesto-relevo"></canvas>
+            <canvas id="rotulos-relevo" aria-hidden="true"></canvas>
+            <div id="pinos-relevo"></div>
+            <form id="busca-relevo" role="search">
+              <input id="ir-local" type="search" maxlength="80" autocomplete="off" placeholder="Ir para cidade, bairro ou rua" aria-label="Ir para cidade, bairro ou rua">
+              <ul id="achados-local" aria-label="Locais encontrados" hidden></ul>
+            </form>
+            <p id="carregando-relevo" role="status" hidden>Carregando este local…</p>
+            <div class="navegacao-relevo" role="group" aria-label="Navegação do mapa">
+              <button type="button" id="norte" title="Voltar o norte para cima" aria-label="Voltar o norte para cima"><span id="agulha">N</span></button>
+              <button type="button" id="de-cima" title="Alternar entre vista de cima e inclinada" aria-label="Alternar entre vista de cima e inclinada">2D</button>
+              <button type="button" id="recentrar-relevo" title="Voltar à cidade" aria-label="Voltar à cidade"><svg class="icone" aria-hidden="true"><use href="#i-centro"/></svg></button>
+              <button type="button" id="mais-relevo" title="Aproximar" aria-label="Aproximar"><svg class="icone" aria-hidden="true"><use href="#i-mais"/></svg></button>
+              <button type="button" id="menos-relevo" title="Afastar" aria-label="Afastar"><svg class="icone" aria-hidden="true"><use href="#i-menos"/></svg></button>
+            </div>
+            <div id="regua-relevo" title="Vale no centro da vista"></div>
+            <div id="estado-relevo" role="status">
+              <p id="mensagem-relevo">Carregando relevo…</p>
+              <button type="button" id="ver-2d" hidden>Ver em 2D</button>
+            </div>
+            <div id="ficha-relevo" role="region" aria-label="Detalhes do ponto" tabindex="-1" hidden>
+              <button type="button" id="fechar-relevo" aria-label="Fechar ficha"><svg class="icone" aria-hidden="true"><use href="#i-fechar"/></svg></button>
+              <div id="detalhes-relevo"></div>
+            </div>
+          </div>
+          <div class="rodape-relevo">
+            <p id="gesto-relevo">Arraste para mover · Roda aproxima · Botão direito gira e inclina · Clique mede</p>
+            <p id="aviso-relevo" role="status" hidden></p>
+            <div class="chaves-calor">
+              <span class="chave-pino">Medição</span><span class="texto-malha">Estimativa · INPE (SAMeT)</span><span class="sem-calor">mar ou sem dados</span>
+            </div>
+            <div id="escala-relevo" class="faixa-calor">
+              <span id="frio">– °C</span><div class="espectro"></div><span id="quente">– °C</span>
+            </div>
+            <div class="tempo-relevo">
+              <button type="button" class="quadrado" disabled id="play-relevo" aria-label="Reproduzir horas" title="Reproduzir horas"><svg class="icone" aria-hidden="true"><use href="#i-play"/></svg></button>
+              <div class="quadro"><time id="hora-relevo">--:--</time><span id="idade-relevo"></span></div>
+              <div class="seletor">
+                <input type="range" id="quadro-relevo" min="0" max="0" value="0" disabled aria-label="Horário da estimativa no relevo">
+                <div id="marcas-relevo" aria-hidden="true"></div>
+              </div>
+              <button type="button" id="agora-relevo" title="Ir à hora mais recente do mapa" disabled>Agora</button>
+            </div>
+            <p class="creditos-relevo">INPE/CPTEC · SAMeT (CC BY 4.0) · Terrain Tiles · Mapzen/AWS · USGS SRTM/GMTED2010 · NOAA ETOPO1 · Ruas: OpenFreeMap © OpenMapTiles · Dados © colaboradores do OpenStreetMap</p>
           </div>
         </section>
         <section class="painel regional" id="regional" aria-labelledby="titulo-mapa">
@@ -258,6 +322,8 @@
               <button type="button" data-camada="radar" aria-pressed="true" title="Radar de chuva"><svg class="icone" aria-hidden="true"><use href="#i-radar"/></svg>Radar</button>
               <button type="button" data-camada="geocolor" aria-pressed="false" title="Nuvens · GOES-East GeoColor"><svg class="icone" aria-hidden="true"><use href="#i-nuvem"/></svg>Nuvens</button>
               <button type="button" data-camada="infravermelho" aria-pressed="false" title="Topos de nuvem · GOES-East banda 13"><svg class="icone" aria-hidden="true"><use href="#i-satelite"/></svg>Infravermelho</button>
+              <button type="button" data-camada="calor" aria-pressed="false" title="Temperatura estimada do ar"><svg class="icone" aria-hidden="true"><use href="#i-temperatura"/></svg>Calor</button>
+              <span data-ajuda="calor"></span>
             </div>
           </div>
           <div class="controles">
@@ -272,6 +338,7 @@
           <div id="aguarde" role="status" hidden>Carregando imagem…</div>
           <div class="rodape-mapa">
             <p id="sem-satelite" hidden></p>
+            <p id="aviso-calor" role="status" hidden></p>
             <div id="falhas" role="status"></div>
             <div class="ferramentas">
               <div class="menu-legenda">
@@ -289,6 +356,7 @@
                       <div class="extremos"><span id="de">Fraca</span><span id="ate">Forte</span></div>
                     </div>
                   </div>
+                  <p class="sem-calor" id="neutro-mapa" hidden>sem dados</p>
                   <p id="nota-radar" hidden>Sem cor pode ser tempo seco ou falta de radar na região.</p>
                   <ul id="simbolos-mapa">
                     <li><span class="ponto-cidade"></span><b id="simbolo-lugar"></b></li>
@@ -296,6 +364,11 @@
                     <li><span class="simbolo-aeroporto"><svg class="icone" aria-hidden="true"><use href="#i-aviao"/></svg></span>Aeroporto</li>
                   </ul>
                 </div>
+              </div>
+              <div class="chaves-calor" id="chaves-mapa" hidden>
+                <button type="button" class="chave-pino" id="alternar-medicoes" aria-pressed="true" aria-controls="mapa">Medição</button>
+                <span class="texto-malha">Estimativa · INPE (SAMeT)</span>
+                <label class="campo-malha">Malha <select class="malha-calor"></select></label>
               </div>
               <div class="rede" id="pontos-mapa" role="group" aria-label="Pontos no mapa" hidden>
                 <button type="button" id="alternar-aeroporto" aria-controls="mapa" aria-pressed="true"><svg class="icone" aria-hidden="true"><use href="#i-aviao"/></svg><span id="codigo-aeroporto"></span></button>
@@ -314,11 +387,12 @@
                 <input type="range" min="0" max="100" value="75" step="5" id="opacidade">
               </div>
             </div>
-            <div class="atribuicao">Esri · <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> · NASA EOSDIS GIBS</div>
+            <div class="atribuicao">Esri · <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> · NASA EOSDIS GIBS · INPE/CPTEC</div>
           </div>
         </section>
       </div>
       <dialog id="tela" aria-label="Mapa regional ampliado"></dialog>
+      <dialog id="tela-relevo" aria-label="Relevo 3D ampliado"></dialog>
 
       <div class="direita">
         <section class="painel estacao sem-medicao" id="estacao" aria-labelledby="titulo-estacao">

@@ -177,7 +177,7 @@ h2, h3 {
 .trilho [aria-current] { background: #301e16; color: var(--laranja) }
 #abrir-fontes { position: relative; margin-top: auto }
 #abrir-fontes::before { content: ""; position: absolute; top: -3px; width: 40px; height: 1px; background: #323435 }
-.barra-vista, #vista-globo { display: none }
+#vista-globo { display: none }
 @media (width < 800px) {
   #alternar-tema { display: none }
 }
@@ -922,4 +922,143 @@ dialog h2 { color: var(--texto) }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
+
+/* Calor: a escala é a mesma no mapa e no relevo */
+:root { --flutuante: rgb(25 27 28 / 93%); --neutro: #6d7173; --lado-relevo: #3a2a22; --linha-relevo: #ff6a2b }
+.barra-vista { display: flex; margin-bottom: 8px }
+.vistas { display: flex; gap: 4px }
+.barra-vista button { min-height: 36px; padding-inline: 12px; gap: 6px; background: var(--faixa); border: var(--linha); font-size: 13px }
+.barra-vista button:hover { background: #3a3d3e }
+.vistas [aria-pressed=true] { color: var(--laranja); background: #362319; box-shadow: inset 0 0 0 1px #ff6a2b66 }
+.barra-vista .icone { width: 17px; height: 17px }
+:root:not([data-tema=globo]) :is(#ver-globo, .acoes-globo) { display: none }
+:root:not([data-tema=globo]) .regional { height: max(510px, 100dvh - var(--altura-topo) - 60px) }
+:root:not([data-centro=relevo]) #lugar-mapa > #vista-relevo, [data-centro=relevo] #lugar-mapa > #regional { display: none }
+.legenda[data-camada=calor] .espectro, .faixa-calor .espectro { background: var(--escala-calor) }
+.legenda[data-camada=calor] .espectro { height: 10px }
+.sem-calor { display: flex; align-items: center; gap: 6px }
+.legenda .sem-calor { margin-top: 6px }
+.sem-calor[hidden] { display: none }
+.sem-calor::before { content: ""; width: 14px; height: 10px; background: var(--neutro); border: 1px solid #ffffff55 }
+.chaves-calor { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px }
+.chaves-calor[hidden] { display: none }
+.ferramentas { flex-wrap: wrap }
+#chaves-mapa { order: -1; flex: 1 0 100%; padding: 3px 10px 3px 3px; background: var(--flutuante); border: var(--linha); border-radius: 7px }
+.chave-pino::before { content: ""; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--fundo); outline: 1px solid var(--texto); background: var(--texto); display: inline-block }
+#alternar-medicoes { min-height: 36px; padding-inline: 10px; border: var(--linha) }
+#alternar-medicoes[aria-pressed=true] { color: var(--laranja); background: #362319 }
+#alternar-medicoes[aria-pressed=false] { opacity: .7 }
+#aviso-calor, #aviso-relevo { padding: 6px 9px; color: var(--atencao); background: var(--flutuante); border: var(--linha); border-radius: 7px }
+#mapa .pino-calor { display: grid; place-items: center }
+.pino-calor span { padding: 2px 6px; white-space: nowrap; font-size: 12px; font-weight: 600; color: #111; background: #fff; border: 1px solid #111; border-radius: 4px }
+.pino-calor .apagado { font-weight: 400; color: #d5d8d9; background: #2b2e2f; border-color: #777 }
+
+/* Relevo 3D */
+#vista-relevo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: max(510px, 100dvh - var(--altura-topo) - 60px);
+  position: sticky;
+  top: calc(var(--altura-topo) + 8px);
+  padding: 10px;
+  font-size: 12px;
+  container-type: inline-size;
+}
+.barra-relevo { display: flex; align-items: center; gap: 6px }
+.barra-relevo strong { font-size: 13px }
+.alturas { display: flex; gap: 2px; margin-left: auto }
+.alturas button { min-width: 36px; min-height: 36px; justify-content: center; border: var(--linha) }
+.alturas [aria-pressed=true] { color: var(--laranja); background: #362319 }
+.cena { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #2b2e30, #131516) }
+#relevo { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px }
+#relevo:active { cursor: grabbing }
+#pinos-relevo { position: absolute; inset: 0; pointer-events: none }
+#pinos-relevo > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 0;
+  padding: 3px 7px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+#pinos-relevo > *::after { content: ""; position: absolute; left: var(--pe); top: 100%; width: 2px; margin-left: -1px; height: var(--haste); background: #fff; box-shadow: 0 0 0 1px #0009 }
+#pinos-relevo .pino-relevo { pointer-events: auto; cursor: pointer; background: #fff; color: #111; border: 1px solid #111 }
+#pinos-relevo .pino-relevo:hover { background: #ffe3d5 }
+.pino-relevo::before { content: ""; position: absolute; inset: -9px -4px }
+.pino-relevo strong { font-size: 14px }
+.pino-relevo small { font-size: 12px }
+#pinos-relevo .apagado { background: #2b2e2f; color: #d5d8d9; border-color: #777 }
+#pinos-relevo .apagado strong { font-weight: 400; font-size: 12px }
+#pinos-relevo .cidade-relevo { color: #fff; background: #111c; border: 1px solid var(--linha-relevo); font-weight: 600 }
+#pinos-relevo .atras { opacity: .45 }
+#rotulos-relevo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.navegacao-relevo { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 4px }
+.navegacao-relevo button { width: 38px; min-height: 38px; padding: 0; justify-content: center; font-weight: 700; color: #fff; background: #111d; border: 1px solid #fff5; border-radius: 8px }
+.navegacao-relevo button:hover { background: #333 }
+#agulha { display: grid; justify-items: center; line-height: 1.1 }
+#agulha::after { content: ""; width: 2px; height: 11px; background: var(--linha-relevo) }
+#busca-relevo { position: absolute; top: 10px; left: 10px; width: min(270px, 100% - 20px) }
+#ir-local { width: 100%; min-height: 40px; padding: 0 12px; font: inherit; font-size: 14px; color: #fff; background: #111e; border: 1px solid #fff5; border-radius: 8px }
+#ir-local::placeholder { color: #c3c7c8 }
+#achados-local { margin: 4px 0 0; padding: 4px; list-style: none; max-height: 260px; overflow: auto; background: var(--flutuante); border: 1px solid #fff5; border-radius: 8px }
+#achados-local[hidden] { display: none }
+#achados-local button { width: 100%; min-height: 44px; padding: 6px 8px; display: grid; justify-content: start; justify-items: start; gap: 1px; text-align: left }
+#achados-local span { color: #c3c7c8; font-size: 12px }
+#achados-local .recado { padding: 8px; color: #c3c7c8 }
+#carregando-relevo { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); padding: 6px 12px; white-space: nowrap; color: #fff; background: #111e; border: 1px solid #fff5; border-radius: 16px; pointer-events: none }
+#regua-relevo { position: absolute; left: 12px; bottom: 12px; padding: 0 4px 2px; box-sizing: border-box; font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; border: 2px solid #fff; border-top: 0; pointer-events: none; filter: drop-shadow(0 0 1px #000) }
+.campo-malha { display: flex; align-items: center; gap: 6px }
+.campo-malha select { min-height: 36px; padding: 0 6px; font: inherit; font-size: 13px; color: var(--texto); background: var(--faixa); border: var(--linha); border-radius: 6px }
+#nomes-relevo { margin-left: 0; min-height: 36px; padding-inline: 10px; border: var(--linha) }
+#nomes-relevo[aria-pressed=true] { color: var(--laranja); background: #362319 }
+.mapa-calor { image-rendering: pixelated }
+#estado-relevo { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; font-size: 14px; text-align: center; padding: 20px }
+#estado-relevo[hidden] { display: none }
+#ver-2d { min-height: 40px; padding-inline: 14px; color: var(--fundo); background: var(--laranja) }
+#ver-2d[hidden] { display: none }
+#ficha-relevo { position: absolute; top: 10px; right: 10px; width: min(250px, 100% - 20px); max-height: calc(100% - 20px); overflow: auto; padding: 12px; font-size: 13px; background: var(--flutuante); border: 1px solid var(--linha-relevo); border-radius: 8px }
+#fechar-relevo { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; justify-content: center }
+.rodape-relevo { display: grid; gap: 6px }
+#gesto-relevo, .creditos-relevo { color: var(--rotulo) }
+.faixa-calor { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13px; font-weight: 600 }
+.faixa-calor .espectro { height: 10px; margin: 0 }
+.tempo-relevo { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px }
+#play-relevo { color: var(--fundo); background: var(--laranja); border: 0 }
+#play-relevo:disabled { color: var(--rotulo); background: #393b3c }
+#hora-relevo { font-weight: 600; font-size: 17px; line-height: 1.2 }
+#idade-relevo, #marcas-relevo { color: #c3c7c8 }
+#marcas-relevo { display: flex; justify-content: space-between }
+#agora-relevo { min-height: 36px; padding-inline: 10px; border: var(--linha) }
+#agora-relevo:disabled { opacity: .55 }
+#tela-relevo { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; padding: 0; background: var(--fundo) }
+#tela-relevo #vista-relevo { height: 100%; position: static; border-radius: 0 }
+@container (width < 560px) {
+  .tempo-relevo { grid-template-columns: auto 1fr auto }
+  .tempo-relevo .seletor { grid-column: 1 / -1; grid-row: 2 }
+}
+@media (max-width: 1199px) {
+  #vista-relevo, :root:not([data-tema=globo]) #vista-relevo { position: relative; top: auto; height: max(560px, 72vh) }
+  :root:not([data-tema=globo]) .regional { height: max(450px, 60vh) }
+}
+@media (max-width: 799px) {
+  :root:not([data-tema=globo]) .regional { height: max(520px, 68svh) }
+  .barra-vista button, .alturas button, #vista-relevo .quadrado, #agora-relevo, #fechar-relevo, .navegacao-relevo button, #nomes-relevo, .campo-malha select, #ir-local { min-width: 44px; min-height: 44px }
+  /* 16 px: abaixo disso o iPhone aproxima a página ao tocar no campo. */
+  #ir-local, .campo-malha select { font-size: 16px }
+  .barra-relevo { flex-wrap: wrap }
+  .barra-relevo strong { flex: 0 1 auto }
+  .barra-relevo > span { flex: 1 0 40% }
+  .alturas { margin: 0 auto 0 0 }
+  .pino-relevo::before { inset: -11px -4px }
+  /* No celular a altura é a do mapa, e o resto do painel vem abaixo. */
+  :root #lugar-mapa > #vista-relevo, :root:not([data-tema=globo]) #lugar-mapa > #vista-relevo { height: auto }
+  #lugar-mapa .cena { flex: none; height: clamp(360px, 58svh, 560px) }
+  #ampliacao { display: none }
+  .barra-relevo > .campo-malha { flex: 1 0 auto }
 }

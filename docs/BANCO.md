@@ -23,7 +23,7 @@ O painel cria o banco SQLite sozinho, na primeira vez que liga, e o atualiza qua
 
 ## Limites
 
-A cada hora, o painel apaga previsões e observações acima do limite de tempo. Se o espaço também passar do limite, apaga as mais antigas até caber. A tabela `medicao` nunca é apagada sozinha. As imagens do mapa ficam fora do banco, na pasta `mapa`, e usam no máximo 40% do limite de espaço, até 300 MB.
+A cada hora, o painel apaga previsões e observações acima do limite de tempo. Se o espaço também passar do limite, apaga as mais antigas até caber. A tabela `medicao` nunca é apagada sozinha. As imagens do mapa ficam fora do banco, na pasta `mapa`, e as grades de temperatura, na pasta `calor`. As duas juntas usam no máximo 40% do limite de espaço, até 300 MB. A temperatura fica com até metade disso: as 24 horas (32 MB) cabem com limite de 162 MB ou mais, e abaixo disso o painel guarda só as horas mais recentes.
 
 ## Colocar dados
 

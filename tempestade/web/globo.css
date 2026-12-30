@@ -301,3 +301,21 @@
 @media (max-height: 520px) {
   :root[data-tema="globo"] #lugar-mapa { position: relative; top: auto }
 }
+
+/* Calor e relevo: as cores de temperatura são as mesmas do tema Missão. */
+:root[data-tema="globo"] { --flutuante: rgb(5 5 5 / 96%); --neutro: #5c5c5c; --lado-relevo: #242424; --linha-relevo: #ffffff }
+:root[data-tema="globo"] .barra-vista { margin: 0 }
+:root[data-tema="globo"][data-centro="relevo"] .acoes-globo { display: none }
+:root[data-tema="globo"] #lugar-mapa > #vista-relevo { height: 100%; min-height: 0; position: relative; top: auto; background: black }
+:root[data-tema="globo"] #vista-relevo :is(.cena, button, select, input, #achados-local, #carregando-relevo, #ficha-relevo, #aviso-relevo, #pinos-relevo > *),
+:root[data-tema="globo"] :is(#aviso-calor, #chaves-mapa, .pino-calor span) { border-radius: 0 }
+:root[data-tema="globo"] .cena { background: radial-gradient(#2a2a2a 1px, transparent 1px) 0 0 / 24px 24px black }
+:root[data-tema="globo"] :is(.alturas [aria-pressed=true], #nomes-relevo[aria-pressed=true], #alternar-medicoes[aria-pressed=true]) { color: black; background: white }
+:root[data-tema="globo"] #tela-relevo::after { display: none }
+:root[data-tema="globo"] #ficha-relevo { border-color: #888 }
+@media (max-width: 1199px) {
+  :root[data-tema="globo"][data-centro="relevo"] #lugar-mapa { height: max(620px, 78svh) }
+}
+@media (max-width: 799px) {
+  :root[data-tema="globo"][data-centro="relevo"] :is(#lugar-mapa, #lugar-mapa > #vista-relevo) { height: auto }
+}

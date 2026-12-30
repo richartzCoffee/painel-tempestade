@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from tempestade import coletor, consulta
 from tempestade.banco import Banco
-from tempestade.fontes import defesacivil, inmet, metar, openmeteo
+from tempestade.fontes import defesacivil, inmet, metar, openmeteo, samet
 from tempestade.rede import FonteIndisponivel
 from tempestade.servidor import Servidor
 
@@ -134,6 +134,16 @@ class API(ComBanco):
             self.assertEqual(self.pedir("GET", "/mapa/" + ruim)[0], 404, ruim)
         self.assertEqual(self.imagens.call_count, 1)
 
+    def test_calor(self):
+        self.http.side_effect = TimeoutError()
+        codigo, dados = self.pedir("GET", "/api/calor")
+        self.assertEqual((codigo, dados["ponto"], dados["regiao"]["lat"]), (200, {"lat": -23.55, "lon": -46.64}, -23.5475))
+        self.assertEqual((dados["cobertura"], dados["grade"], dados["estacoes"]), (True, None, []))
+        self.assertTrue(dados["fontes"]["metar"]["erro"])
+        self.assertFalse(self.pedir("GET", "/api/calor?lat=38.7&lon=-9.1")[1]["cobertura"])
+        for ruim in ("lat=abc&lon=1", "lat=nan&lon=1", "lat=91&lon=1", "lat=-23"):
+            self.assertEqual(self.pedir("GET", "/api/calor?" + ruim)[0], 400, ruim)
+
     def test_administracao(self):
         self.banco.gravar_observacao(1, BOLETIM)
         self.pedir("POST", "/api/medicoes", {"umidade": 1})
@@ -142,7 +152,8 @@ class API(ComBanco):
         nova = {"guardar": False, "limite_mb": 50, "limite_dias": 30}
         codigo, dados = self.pedir("POST", "/api/admin", nova)
         self.assertEqual((codigo, dados["configuracao"]), (200, nova))
-        self.assertEqual(self.servidor.aplicacao.mosaicos.limite_bytes, 20_000_000)
+        self.assertEqual(self.servidor.aplicacao.mosaicos.limite_bytes, 20_000_000 - 7 * samet.BYTES)
+        self.assertEqual(self.servidor.aplicacao.calor.quantas, 7)
         for ruim in ({}, {**nova, "limite_mb": 1}, {**nova, "limite_dias": "30"}, {**nova, "guardar": 1},
                      {**nova, "limite_mb": True}, {**nova, "outro": 1}):
             self.assertEqual(self.pedir("POST", "/api/admin", ruim)[0], 400, ruim)

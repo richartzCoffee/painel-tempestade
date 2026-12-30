@@ -20,5 +20,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest
+      - run: pip install h5py && python -m unittest testes.test_samet
       - run: for f in tempestade/web/*.js; do node --check "$f"; done
       - run: empacotamento/construir_deb.sh
