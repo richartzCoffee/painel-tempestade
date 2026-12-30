@@ -1,14 +1,15 @@
 "use strict";
 
-// Curva das próximas 48 horas e tabela por hora.
+// Barras das próximas 48 horas e tabela por hora.
 
 let previsao = [];
 const seletor = $("hora");
 const grafico = $("curva");
 const larguraEsquerda = 33;
-const margemDireita = 12;
+const margemDireita = 8;
 const larg = () => grafico.clientWidth - larguraEsquerda - margemDireita;
-const px = i => larguraEsquerda + larg() * i / Math.max(1, previsao.length - 1);
+const passoHora = () => larg() / previsao.length;
+const px = i => larguraEsquerda + passoHora() * (i + .5);
 const py = r => 12 + (grafico.clientHeight - 57) * (1 - r / 100);
 
 function selecionarHora(indice) {
@@ -37,49 +38,46 @@ function selecionarHora(indice) {
   }
 }
 
-function desenharCurva() {
+function desenharBarras() {
   if (!previsao.length || !grafico.clientWidth) return;
-  grafico.replaceChildren();
-  const fim = px(previsao.length - 1);
+  const barras = $("barras");
+  barras.replaceChildren();
+  const fim = grafico.clientWidth - margemDireita;
   for (const r of [0, 25, 50, 75, 100]) {
-    vetor(grafico, "path", {d: `M${larguraEsquerda} ${py(r)}H${fim}`, class: "guia"});
-    vetor(grafico, "text", {x: 26, y: py(r) + 4, "text-anchor": "end"}, r);
+    vetor(barras, "path", {d: `M${larguraEsquerda} ${py(r)}H${fim}`, class: "guia"});
+    vetor(barras, "text", {x: 26, y: py(r) + 4, "text-anchor": "end"}, r);
   }
-  const grad = vetor(grafico, "linearGradient", {
-    id: "gradiente", gradientUnits: "userSpaceOnUse", x1: 0, x2: 0, y1: py(0), y2: py(100)
-  });
-  for (const [offset, cor] of [[0, "#50f3ff"], [.3, "#4dbaff"], [.55, "#b278ff"], [.75, "#f97af8"], [1, "#ff647d"]]) {
-    vetor(grad, "stop", {offset, "stop-color": cor});
-  }
-  const pontos = previsao.map((h, i) => `${px(i)},${py(h.risco)}`).join(" ");
-  vetor(grafico, "polygon", {points: `${px(0)},${py(0)} ${pontos} ${fim},${py(0)}`, fill: "url(#gradiente)", opacity: .16});
-  vetor(grafico, "polyline", {points: pontos, fill: "none", stroke: "url(#gradiente)", "stroke-width": 3, "stroke-linejoin": "round"});
   const passo = larg() < 500 ? 12 : larg() < 920 ? 6 : 3;
+  const largura = Math.min(32, passoHora() * .74);
   previsao.forEach((h, i) => {
     const x = px(i);
+    const altura = Math.max(2, py(0) - py(h.risco));
+    vetor(barras, "rect", {
+      x: x - largura / 2, y: py(0) - altura, width: largura, height: altura,
+      rx: Math.min(2, largura / 4), class: "n" + nivel(h.risco)
+    });
     const hh = +hora(h.hora).slice(0, 2);
-    vetor(grafico, "circle", {cx: x, cy: py(h.risco), r: 2, fill: "url(#gradiente)"});
     if (hh % passo === 0 && x + 16 < grafico.clientWidth) {
-      vetor(grafico, "text", {x, y: py(0) + 22, "text-anchor": "middle"}, hh + "h");
-      if (!hh) vetor(grafico, "text", {x, y: py(0) + 40, "text-anchor": "middle"}, dia(h.hora));
+      vetor(barras, "text", {x, y: py(0) + 22, "text-anchor": "middle"}, hh + "h");
+      if (!hh) vetor(barras, "text", {x, y: py(0) + 40, "text-anchor": "middle"}, dia(h.hora));
     }
   });
-  const cursor = vetor(grafico, "g", {id: "cursor", "pointer-events": "none"});
-  vetor(cursor, "path", {d: `M0 8V${py(0)}`, stroke: "white", "stroke-dasharray": "3 4"});
-  vetor(cursor, "circle", {id: "ponto", cx: 0, r: 5, fill: "#0a1728", stroke: "white", "stroke-width": 2.5});
+  $("cursor").querySelector("line").setAttribute("y2", py(0));
+  // O centro do controle deslizante deve coincidir com o centro de cada barra.
+  seletor.style.setProperty("--passo", passoHora() + "px");
   selecionarHora(+seletor.value);
 }
 
 seletor.oninput = () => selecionarHora(+seletor.value);
 seletor.onpointermove = e => {
   if (e.pointerType !== "mouse" || e.buttons) return;
-  const porcentagem = (e.clientX - grafico.getBoundingClientRect().left - larguraEsquerda) / larg();
-  const i = Math.round(Math.max(0, Math.min(1, porcentagem)) * (previsao.length - 1));
+  const x = e.clientX - grafico.getBoundingClientRect().left - larguraEsquerda;
+  const i = Math.max(0, Math.min(previsao.length - 1, Math.floor(x / passoHora())));
   if (i !== +seletor.value) selecionarHora(i);
 };
 $("anterior").onclick = () => selecionarHora(+seletor.value - 1);
 $("proxima").onclick = () => selecionarHora(+seletor.value + 1);
-new ResizeObserver(desenharCurva).observe(grafico);
+new ResizeObserver(desenharBarras).observe(grafico);
 $("niveis").append(...[0, 25, 50, 75].map(r => selo(r, true)));
 
 function exibirPrevisao(horas, atual) {
@@ -92,7 +90,7 @@ function exibirPrevisao(horas, atual) {
   if (!horas.length) return;
   seletor.max = previsao.length - 1;
   seletor.value = Math.max(0, previsao.findIndex(h => h.hora === selecionada));
-  desenharCurva();
+  desenharBarras();
   tabela("tabela", ["Hora", "Risco", "Nível", "Temp. (°C)", "Umidade (%)", "Vento (km/h)", "Origem (°)",
     "Rajada (km/h)", "Pressão (hPa)", "Chance de chuva (%)", "Chuva (mm)",
     ["CAPE (J/kg)", "cape"], ["Índice de levantamento", "levantamento"]],

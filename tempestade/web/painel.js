@@ -42,13 +42,14 @@ function receberPrevisao(dados) {
   const primeira = ultimasHoras[0];
   const atual = primeira && instanteDoLugar(primeira.hora) <= Date.now() ? primeira : null;
   fontes.atualizar("previsao", {hora: coleta, falhou: Boolean(dados.fontes.previsao.erro) || !atual});
-  $("quando").textContent = coleta ? "Previsão das " + horario.format(coleta) : "Aguardando previsão";
+  $("quando").textContent = coleta ? horario.format(coleta) : "Aguardando";
   $("quando").title = coleta ? calendario.format(coleta) : "";
   exibirPrevisao(ultimasHoras, atual);
 }
 
 // Devolve quanto esperar para repetir antes do intervalo normal, ou null.
 async function buscarLugar() {
+  observacoes.consultando();
   try {
     const dados = await obter("/api/lugar", {}, 45000);
     desconectado = false;
@@ -137,16 +138,46 @@ function tick() {
   const minuto = Math.floor(agora / MINUTO);
   if (minutoAnterior !== minuto) {
     minutoAnterior = minuto;
-    const daqui = new Intl.DateTimeFormat("pt-BR", {timeStyle: "medium"}).format(agora);
-    const outroFuso = lugar.fuso && daqui !== relogio.format(agora);
-    $("data").textContent = calendario.format(agora) + (outroFuso ? " · hora local de " + lugar.nome : "");
+    $("data").textContent = calendario.format(agora);
     verificarEstado();
   }
   ajuda.posicionar();
   atualizacao.tick();
 }
 
+function iniciarNavegacao() {
+  const topo = document.querySelector(".topo");
+  const secoes = [...document.querySelectorAll(".trilho a")].map(link => ({
+    link, alvo: $(link.hash.slice(1))
+  }));
+  function marcarSecao() {
+    const inicio = Math.max(0, topo.getBoundingClientRect().bottom);
+    const linha = inicio + (innerHeight - inicio) / 4;
+    const fundo = Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight;
+    const visiveis = secoes.map(s => ({...s, rect: s.alvo.getBoundingClientRect()}))
+      .filter(s => s.rect.bottom > inicio && s.rect.top < innerHeight)
+      .sort((a, b) => a.rect.top - b.rect.top);
+    // No computador, três seções começam juntas. Respeita a escolha no trilho.
+    const escolhida = visiveis.find(s => s.link.hash === location.hash);
+    const atual = escolhida || (fundo ? visiveis.at(-1) : visiveis.find(s => s.rect.bottom > linha))
+      || visiveis[0];
+    for (const {link} of secoes) {
+      if (link === atual?.link) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--altura-topo", topo.offsetHeight + "px");
+    marcarSecao();
+  }).observe(topo);
+  window.addEventListener("scroll", marcarSecao, {passive: true});
+  window.addEventListener("resize", marcarSecao);
+  window.addEventListener("hashchange", marcarSecao);
+  marcarSecao();
+}
+
 rotularLugar();
+iniciarNavegacao();
 const ajuda = iniciarAjuda();
 const fontes = iniciarFontes();
 iniciarLegenda();
@@ -166,7 +197,6 @@ iniciarAdmin();
 window.addEventListener("offline", verificarEstado);
 window.addEventListener("online", () => atualizacao.buscar());
 document.addEventListener("visibilitychange", () => {
-  document.body.classList.toggle("pausado", document.hidden);
   painelMapa?.visibilidade();
   if (document.hidden) return;
   minutoAnterior = null;

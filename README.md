@@ -25,7 +25,7 @@ Não precisa de chave de API, de conta nem de biblioteca externa: só do Python.
 Baixe o arquivo `.deb` em [Releases](https://github.com/richartzCoffee/painel-tempestade/releases/latest) e instale:
 
 ```bash
-sudo apt install ./tempestade_1.1.0_all.deb
+sudo apt install ./tempestade_1.2.0_all.deb
 ```
 
 Abra <http://localhost:8080>. O serviço já fica ligado e volta sozinho quando o computador reinicia. Funciona a partir do Debian 12 e do Ubuntu 24.04 (Python 3.11 ou mais novo).
@@ -42,7 +42,7 @@ python3 -m tempestade servir
 
 ### Escolher a região
 
-O painel começa em São Paulo e só busca dados da região configurada. Para ver outra, clique no nome da cidade, no alto da página, ou use o terminal:
+O painel começa em São Paulo e só busca dados da região configurada. Para ver outra, clique no nome da cidade, na faixa do alto, ou use o terminal:
 
 ```bash
 tempestade local "Belo Horizonte"
@@ -54,7 +54,7 @@ A troca vale para todos os aparelhos que usam o painel. O mapa vai até cerca de
 
 ### Escolher o que guardar
 
-O botão de ajustes, no alto da página, abre a **Administração**. Nela você liga ou desliga a gravação do histórico e define um limite de espaço (500 MB, se você não mudar) e um de tempo (365 dias). Ao passar de um deles, o painel apaga primeiro o que for mais antigo. As suas medições próprias nunca são apagadas sozinhas.
+O botão **Ajustes**, no menu lateral (embaixo, no celular), abre a **Administração**. Nela você liga ou desliga a gravação do histórico e define um limite de espaço (500 MB, se você não mudar) e um de tempo (365 dias). Ao passar de um deles, o painel apaga primeiro o que for mais antigo. As suas medições próprias nunca são apagadas sozinhas.
 
 ### Registrar as suas medições
 
@@ -99,9 +99,9 @@ Depois, reinicie com `sudo systemctl restart tempestade` e acesse `http://IP-DO-
 
 ## Telas
 
-| Curva das próximas 48 horas | No celular |
+| Risco nas próximas 48 horas | No celular |
 |---|---|
-| ![Curva de risco](docs/imagens/previsao.png) | ![Painel no celular](docs/imagens/celular.png) |
+| ![Barras com o risco por hora](docs/imagens/previsao.png) | ![Painel no celular](docs/imagens/celular.png) |
 
 ![Janela Administração, com os limites de espaço e de tempo](docs/imagens/administracao.png)
 

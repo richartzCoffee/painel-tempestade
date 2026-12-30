@@ -34,7 +34,7 @@ function rosaDosVentos() {
     const rad = angulo * Math.PI / 180;
     vetor(svg, "path", {
       d: i % 9 === 0 ? "M0 -134v14" : "M0 -132v5", transform: `rotate(${angulo})`,
-      stroke: "#5dd4f0", opacity: i % 9 === 0 ? .9 : .38
+      stroke: "var(--rotulo)", opacity: i % 9 === 0 ? .9 : .38
     });
     if (i % 9 === 0) vetor(svg, "text", {x: 146 * Math.sin(rad), y: 5 - 146 * Math.cos(rad)}, pontos[i / 9]);
   }
@@ -43,14 +43,20 @@ function rosaDosVentos() {
 
 function iniciarLegenda() {
   const botao = $("alternar-legenda");
-  const celular = matchMedia("(max-width: 710px)");
+  const legenda = $("legenda");
   function abrir(ativa) {
     botao.setAttribute("aria-expanded", ativa);
-    $("legenda").hidden = !ativa;
+    legenda.hidden = !ativa;
   }
-  botao.onclick = () => abrir($("legenda").hidden);
-  celular.addEventListener("change", () => abrir(!celular.matches));
-  abrir(!celular.matches);
+  botao.onclick = () => abrir(legenda.hidden);
+  $("mapa").addEventListener("click", () => abrir(false));
+  $("regional").addEventListener("keydown", evento => {
+    if (evento.key === "Escape" && !legenda.hidden) {
+      evento.preventDefault();
+      abrir(false);
+      botao.focus({preventScroll: true});
+    }
+  });
 }
 
 // Marcador com ficha acessível pelo teclado.
@@ -76,7 +82,7 @@ function marcadorComFicha(mapa, posicao, titulo, classe, simbolo, conteudo) {
       if (!no.matches(":focus-visible")) return;
       // Inclui o alvo inteiro e reserva espaço para os controles sobre o mapa.
       mapa.panInside(marcador.getLatLng(), {
-        paddingTopLeft: [24, 80], paddingBottomRight: [80, 92], animate: false
+        paddingTopLeft: [24, 144], paddingBottomRight: [80, 194], animate: false
       });
       visor.scrollIntoView({block: "nearest"});
     };
@@ -230,7 +236,7 @@ function iniciarMapa() {
     for (let i = 1; i <= 3; i++) {
       const raio = passo * i;
       const circulo = L.circle(origem, {
-        radius: raio * 1000, fill: false, weight: 1, color: "#75def5",
+        radius: raio * 1000, fill: false, weight: 1, color: "var(--menta)",
         dashArray: "5 6", opacity: .42, interactive: false
       }).addTo(aneis);
       const rotulo = elemento("span", numero(raio, 1) + " km");

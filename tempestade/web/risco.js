@@ -14,44 +14,29 @@ function selo(r, faixa = false) {
   return no;
 }
 
-// Escala de 250 graus. Os traços e a agulha só animam opacidade e rotação.
+// A seta distingue o índice zero de uma previsão indisponível.
 function criarEscala() {
   const svg = $("escala");
+  const ponteiro = $("ponteiro");
   const angulo = r => -125 + r * 2.5;
-  const girar = r => `rotate(${angulo(r)} 160 139)`;
-  const posicao = (r, raio) => {
-    const rad = angulo(r) * Math.PI / 180;
-    return {x: 160 + raio * Math.sin(rad), y: 139 - raio * Math.cos(rad)};
-  };
+  const girar = r => `rotate(${angulo(r)} 152 139)`;
   const marcas = [];
-  for (let i = 0; i <= 100; i++) {
-    const longa = i % 5 === 0;
-    vetor(svg, "path", {
-      d: longa ? "M160 9v10" : "M160 11v5", transform: girar(i),
-      stroke: longa ? "#82a9c6" : "#3d5775", "stroke-width": longa ? 1.8 : 1
-    });
-    if (i % 25 === 0) vetor(svg, "text", posicao(i, 143), i).setAttribute("dy", 5);
-    if (i % 2 || i === 100) continue;
-    const arco = {d: "M160 25v14", transform: girar(i + 1), "stroke-width": 7.3};
-    vetor(svg, "path", {...arco, stroke: "#26364b"});
-    const cor = i < 76 ? `hsl(${184 + i * 1.82} 100% 68%)` : "var(--vermelho)";
-    const marca = vetor(svg, "path", {...arco, stroke: cor, opacity: 0});
-    marcas.push(marca);
-  }
-  const ponteiro = vetor(svg, "g", {id: "ponteiro", opacity: 0});
-  vetor(ponteiro, "path", {d: "M158 21h4v22h-4Z M154 48h12l-6 8Z", fill: "white"});
-  let anterior = null;
-  return r => {
-    if (r === anterior) return;
-    for (const [i, marca] of marcas.entries()) {
-      const atraso = (r > anterior ? i : 49 - i) * 10;
-      marca.style.transition = `opacity 150ms linear ${atraso}ms`;
-      marca.style.opacity = Number(i * 2 < r);
+  for (let i = 0; i <= 100; i += 5) {
+    vetor(svg, "path", {d: "M152 45v5", transform: girar(i), class: "divisao"});
+    if (i % 25 === 0) {
+      const rad = angulo(i) * Math.PI / 180;
+      vetor(svg, "text", {x: 152 + 129 * Math.sin(rad), y: 144 - 129 * Math.cos(rad)}, i);
     }
-    ponteiro.style.transition = "transform 500ms ease-out";
-    ponteiro.style.transform = `rotate(${angulo(r)}deg)`;
-    ponteiro.style.opacity = Number(r != null);
-    anterior = r;
+  }
+  for (let i = 0; i < 100; i++) {
+    marcas.push(vetor(svg, "path", {
+      d: "M152 28v12", transform: girar(i + .5), class: "traco n" + nivel(i)
+    }));
+  }
+  return r => {
+    marcas.forEach((marca, i) => marca.classList.toggle("aceso", i < r));
+    ponteiro.setAttribute("opacity", Number(r != null));
+    ponteiro.setAttribute("transform", girar(r ?? 0));
   };
 }
 
@@ -76,12 +61,9 @@ function listarMotivos(id, motivos) {
 
 function riscoAtual(h) {
   const r = h?.risco;
-  const painel = document.querySelector(".risco");
-  painel.className = "painel risco" + (h ? " n" + nivel(r) : "");
-  painel.style.setProperty("--intensidade", (r || 0) / 290);
-  $("hora-risco").textContent = h ? hora(h.hora) : "--:--";
-  $("subtitulo-risco").textContent = (h ? `Previsão para as ${hora(h.hora).slice(0, 2)}h` : "Previsão") + " · modelo Open-Meteo";
-  document.querySelector(".assunto").hidden = !h;
+  $("risco").className = "painel risco" + (h ? " n" + nivel(r) : "");
+  $("hora-risco").textContent = $("hora-condicoes").textContent = h ? hora(h.hora) : "--:--";
+  $("risco-agora").replaceChildren(...(h ? [elemento("strong", numero(r)), selo(r)] : ["Sem previsão"]));
   listarMotivos("motivos", h ? h.motivos : ["Sem previsão para esta hora."]);
   $("indice").textContent = numero(r);
   $("nivel").replaceChildren(h ? selo(r) : elemento("span", "Sem previsão"));
@@ -117,9 +99,11 @@ function picos(horas) {
     const info = elemento("div");
     const titulo = ["Pico de hoje", "Pico de amanhã", "Pico de " + dia(pico.hora)][i];
     const instante = elemento("p");
-    instante.append(icone("hora"), elemento("time", hora(pico.hora)), elemento("span", "tempestade"));
-    info.append(elemento("h3", titulo), instante);
-    if (!i) info.querySelector("h3").append(ajudaPicos);
+    instante.append(icone("hora"), elemento("time", hora(pico.hora)));
+    const cabecalho = elemento("h3", titulo);
+    cabecalho.prepend(icone("calendario"));
+    if (!i) cabecalho.append(ajudaPicos);
+    info.append(cabecalho, instante);
     ficha.append(info);
     const linha = vetor(ficha, "svg", {viewBox: "0 0 140 56", preserveAspectRatio: "none", "aria-hidden": true});
     const cor = vetor(linha, "linearGradient", {id: "dia" + i, x1: 0, x2: 0, y1: 0, y2: 1});
@@ -130,7 +114,7 @@ function picos(horas) {
     const curva = grupo.map((h, j) => `${x(j)},${y(h)}`).join(" ");
     vetor(linha, "polygon", {points: `4,56 ${curva} ${x(grupo.length - 1)},56`, fill: `url(#dia${i})`});
     vetor(linha, "polyline", {points: curva, stroke: "currentColor", fill: "none", "stroke-width": 2, "stroke-linejoin": "round"});
-    vetor(linha, "circle", {cx: x(grupo.indexOf(pico)), cy: y(pico), r: 3.4, fill: "currentColor", stroke: "white"});
+    vetor(linha, "circle", {cx: x(grupo.indexOf(pico)), cy: y(pico), r: 3.4, fill: "currentColor", stroke: "var(--texto)"});
     const valor = elemento("div", null, "maxima");
     valor.append(elemento("strong", numero(pico.risco)), selo(pico.risco));
     ficha.append(valor);

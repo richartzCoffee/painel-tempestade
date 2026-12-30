@@ -95,6 +95,7 @@ function rotularLugar() {
   $("abrir-lugar").title = "Trocar de região · " + [nome, lugar.regiao].filter(Boolean).join(", ");
   $("mapa").setAttribute("aria-label", `Mapa de ${nome} e região. Use as setas para mover e as teclas mais e menos para alterar o zoom.`);
   $("relogio").setAttribute("aria-label", "Hora de " + nome);
+  $("relogio").title = "Hora local de " + nome;
   $("centralizar").title = "Centralizar em " + nome;
   $("centralizar").setAttribute("aria-label", "Centralizar em " + nome);
   $("simbolo-lugar").textContent = nome;

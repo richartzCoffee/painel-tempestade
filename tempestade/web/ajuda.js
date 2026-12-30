@@ -4,9 +4,7 @@
 
 const explicacoes = {
   risco: ["Risco de tempestade",
-    "O painel calcula o risco de tempestade de 0 a 100 usando a previsão de energia da atmosfera, chance e volume de chuva e rajadas. O índice não é uma porcentagem de chance. Os níveis são baixo (0–24), atenção (25–49), alto (50–74) e muito alto (75–100). Os relâmpagos em volta do medidor são só decoração."],
-  raios: ["Relâmpagos do medidor",
-    "Os relâmpagos são só decoração e ficam mais visíveis quando o risco sobe. Não indicam raio detectado nem chance de raio. O painel não tem detector de raios e a única indicação de trovoada observada vem do boletim do aeroporto."],
+    "O painel calcula o risco de tempestade de 0 a 100 usando a previsão de energia da atmosfera, chance e volume de chuva e rajadas. O índice não é uma porcentagem de chance. Os níveis são baixo (0–24), atenção (25–49), alto (50–74) e muito alto (75–100)."],
   origem: ["Medido e previsto",
     "MEDIDO é o que o aeroporto observou no local e no horário indicado. PREVISTO é uma estimativa para uma hora ou período, mesmo quando é para agora."],
   pressao: ["Pressão e tendência",
@@ -22,7 +20,7 @@ const explicacoes = {
   picos: ["Picos dos dias",
     "Cada pico mostra o maior risco entre as horas previstas para aquele dia e a hora em que ele ocorre. Para hoje, só entram as horas a partir de agora."],
   grafico: ["Gráfico de 48 horas",
-    "A linha mostra como o índice de risco varia hora a hora, de 0 a 100. Toque no gráfico ou use as setas para ver a previsão de cada horário."],
+    "As barras mostram como o índice de risco varia hora a hora, de 0 a 100. Toque no gráfico ou use as setas para ver a previsão de cada horário."],
   camadas: ["Radar, nuvens e infravermelho",
     "O radar mostra a intensidade da chuva num mosaico de vários radares. A camada Nuvens mostra o que o satélite vê. No infravermelho, cores quentes indicam topos de nuvem mais frios e altos, comuns em tempestades, mas nem toda nuvem fria é tempestade." +
     " O radar cobre só parte do mundo: a falta de cor pode ser falta de radar."],
@@ -97,7 +95,7 @@ function iniciarAjuda() {
     if (!botao || repetir) return;
     atual = botao;
     balao = $(botao.getAttribute("aria-describedby"));
-    // Fora do recorte dos cartões e dentro da janela modal, se houver.
+    // A janela modal, quando aberta, precisa conter o próprio balão.
     (botao.closest("dialog") || document.body).append(balao);
     atual.setAttribute("aria-expanded", "true");
     balao.hidden = false;

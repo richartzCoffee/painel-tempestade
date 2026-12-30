@@ -13,7 +13,7 @@ function iniciarMedicoes() {
     try {
       dados = await obter("/api/medicoes");
     } catch {
-      return;  // A falha de conexão já aparece no alto da página.
+      return;  // A falha de conexão já aparece em Avisos.
     }
     const {medicoes, total} = dados;
     $("total").textContent = "(" + numero(total) + ")";

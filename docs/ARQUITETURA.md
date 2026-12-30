@@ -43,11 +43,11 @@ Os arquivos de `tempestade/web/` são scripts clássicos, carregados na ordem de
 | `base.js` | funções comuns |
 | `lugar.js`, `escolha.js` | região e janela de busca |
 | `ajuda.js`, `fontes.js` | textos dos botões "i" e janela Fontes |
-| `risco.js`, `previsao.js` | medidor, picos por dia e curva de 48 horas |
+| `risco.js`, `previsao.js` | medidor, picos por dia e gráfico de barras de 48 horas |
 | `imagens.js`, `mapa.js` | radar, satélite e mapa |
 | `observacoes.js`, `medicoes.js` | aeroporto, alertas, histórico e medições próprias |
 | `admin.js` | janela Administração |
-| `painel.js` | início da página e atualização automática |
+| `painel.js` | início da página, navegação e atualização automática |
 
 A atualização automática tem um relógio só, em `iniciarAtualizacao()`. Ele também busca na virada da hora, repete em 1 minuto depois de uma falha e espera enquanto a aba está escondida.
 

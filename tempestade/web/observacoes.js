@@ -1,8 +1,10 @@
 "use strict";
 
-// O que foi observado: boletim do aeroporto, avisos do INMET e histórico de 24 horas.
+// Boletim do aeroporto, avisos oficiais e histórico de 24 horas.
 
 const ATRASO_BOLETIM = 90 * MINUTO;
+const FONTES_AVISOS = ["inmet", "defesacivil"];
+const AVISOS_EXTERIOR = "Fora do Brasil. Consulte o serviço oficial de meteorologia do país.";
 
 // Os prazos do INMET sem fuso vêm em hora de Brasília.
 function instanteBrasilia(texto) {
@@ -12,6 +14,7 @@ function instanteBrasilia(texto) {
 }
 
 function mostrarMedicao(e) {
+  $("telemetria-estacao").hidden = !e;
   medida("med-temperatura", e?.temperatura, "°C", 1);
   medida("med-umidade", e?.umidade, "%", 1);
   medida("med-pressao", e?.pressao, "hPa", 1);
@@ -28,8 +31,10 @@ function idadeMedicao(e, agora) {
   const atrasado = Boolean(e) && agora - e.instante > ATRASO_BOLETIM;
   const estado = !e ? "Sem dados" : atrasado ? "Atrasado" : "Medido";
   if ($("estado-estacao").textContent !== estado) $("estado-estacao").textContent = estado;
-  $("estacao").classList.toggle("recente", Boolean(e) && !atrasado);
-  $("estacao").classList.toggle("atrasado", atrasado);
+  for (const no of [$("estacao"), $("estado-estacao")]) {
+    no.classList.toggle("recente", Boolean(e) && !atrasado);
+    no.classList.toggle("atrasado", atrasado);
+  }
   $("idade-estacao").textContent = !e ? "Sem medição disponível" :
     "há " + numero(Math.max(0, Math.floor((agora - e.instante) / MINUTO))) + " min";
 }
@@ -57,19 +62,22 @@ function faixaOficial(a) {
   const faixa = elemento("div", null, "oficial");
   const caixa = elemento("details");
   faixa.append(caixa, botaoInfo(a.fonte === "INMET" ? "inmet" : "defesacivil"));
-  if (/^#[0-9a-f]{6}$/i.test(a.aviso_cor)) faixa.style.setProperty("--alerta", a.aviso_cor);
+  const gravidades = {
+    "Perigo Potencial": 1, "Perigo": 2, "Grande Perigo": 3,
+    "Baixo": 0, "Moderado": 1, "Severo": 2, "Extremo": 3
+  };
+  if (Object.hasOwn(gravidades, a.severidade)) faixa.classList.add("n" + gravidades[a.severidade]);
   const resumo = elemento("summary");
   const nome = elemento("strong", a.fonte + " · " + (a.descricao || "Aviso oficial"));
-  nome.prepend(icone("alto"));
   const periodo = elemento("span", null, "periodo");
   periodo.append(elemento("strong"));
   if (a.fim) periodo.append(elemento("span", " até " + dataHora(a.fim) +
     (lugar.fuso === BRASILIA ? "" : " (hora de Brasília)")));
   const seta = icone("seta");
   seta.classList.add("seta");
-  const abrir = elemento("span", "Riscos e orientações", "abrir-aviso");
-  abrir.append(seta);
-  resumo.append(nome, elemento("span", a.severidade, "severidade"), periodo, abrir);
+  const gravidade = elemento("span", a.severidade, "severidade");
+  if (a.severidade) gravidade.prepend(icone("alto"));
+  resumo.append(nome, seta, gravidade, periodo);
   caixa.append(resumo);
   if (a.orgao) caixa.append(elemento("p", "Emitido por " + a.orgao));
   for (const [titulo, itens] of [["Riscos", a.riscos], ["Orientações", a.instrucoes]]) {
@@ -81,7 +89,21 @@ function faixaOficial(a) {
   return faixa;
 }
 
-function mostrarBoletins(avisos, aeroporto, agora) {
+// A lista pode vir vazia enquanto uma das duas fontes ainda não respondeu.
+function avisosConfirmados(fonte) {
+  return fonte && !fonte.erro && !fonte.pendente && Number.isFinite(Date.parse(fonte.atualizado));
+}
+
+function pendenciaAvisos(resposta) {
+  if (!noBrasil()) return AVISOS_EXTERIOR;
+  if (resposta === undefined) return "Consultando avisos…";
+  if (!Array.isArray(resposta?.avisos)) return "Não foi possível consultar os avisos.";
+  const oficiais = FONTES_AVISOS.map(id => resposta.fontes[id]);
+  if (oficiais.some(f => !f || f.erro)) return "Consulta de avisos incompleta.";
+  return oficiais.every(avisosConfirmados) ? "" : "Consultando avisos…";
+}
+
+function mostrarBoletins(avisos, aeroporto, agora, pendencia) {
   // Mantém os avisos abertos e o foco mesmo durante a atualização automática.
   const inmet = $("inmet");
   const manter = new Set();
@@ -117,6 +139,11 @@ function mostrarBoletins(avisos, aeroporto, agora) {
       dataHora(aeroporto.hora) + (limite <= agora ? " · Boletim desatualizado" : "");
     if (avisoTS.textContent !== texto) avisoTS.replaceChildren(icone("raio"), elemento("strong", texto));
   }
+  const estado = $("estado-avisos");
+  const texto = pendencia || (manter.size || !avisoTS.hidden ? "" : "Nenhum aviso em vigor");
+  estado.classList.toggle("normal", !pendencia);
+  if (estado.textContent !== texto) estado.textContent = texto;
+  estado.hidden = !texto;
   return proximaMudanca;
 }
 
@@ -228,12 +255,18 @@ function minigrafico(campo, nome, unidade, cor) {
 
 function iniciarObservacoes() {
   const graficos = [
-    minigrafico("temperatura", "Temperatura", "°C", "var(--magenta)"),
-    minigrafico("pressao", "Pressão", "hPa", "var(--ciano)"),
-    minigrafico("vento_kmh", "Vento", "km/h", "var(--ambar)"),
-    minigrafico("umidade", "Umidade", "%", "#79baff")
+    minigrafico("temperatura", "Temperatura", "°C", "var(--alto)"),
+    minigrafico("pressao", "Pressão", "hPa", "var(--menta)"),
+    minigrafico("vento_kmh", "Vento", "km/h", "var(--atencao)"),
+    minigrafico("umidade", "Umidade", "%", "var(--menta)")
   ];
   let avisos = [], aeroporto = null, leituras = [], proximoBoletim = Infinity;
+  let pendencia;
+
+  function atualizarAvisos(resposta) {
+    pendencia = pendenciaAvisos(resposta);
+    proximoBoletim = mostrarBoletins(avisos, aeroporto, Date.now(), pendencia);
+  }
 
   function lerAeroporto(a) {
     if (!a) return null;
@@ -245,46 +278,61 @@ function iniciarObservacoes() {
     mostrarMedicao(aeroporto);
     $("estacao").classList.toggle("sem-medicao", !aeroporto);
     $("nome-estacao").textContent = aeroporto?.nome || (pendente ? "Medição mais próxima" : "Sem medição próxima");
-    $("origem-estacao").textContent = aeroporto ? `a ${numero(aeroporto.distancia_km)} km` :
+    $("origem-estacao").textContent = aeroporto ? `Medido · METAR a ${numero(aeroporto.distancia_km)} km` :
       pendente ? "Consultando o aeroporto mais próximo" :
       "Não há boletim recente de aeroporto por perto. O restante do painel é previsão.";
     idadeMedicao(aeroporto, Date.now());
     tendencia(aeroporto, leituras);
     painelMapa?.aeroporto(aeroporto);
-    proximoBoletim = mostrarBoletins(avisos, aeroporto, Date.now());
   }
 
-  function sinalizarFontes({metar, inmet, defesacivil}) {
-    fontes.atualizar("inmet", noBrasil() ? {
-      motivo: "", hora: Date.parse(inmet.atualizado), falhou: inmet.pendente ? null : Boolean(inmet.erro)
-    } : {motivo: "Fora do Brasil. Consulte o serviço oficial do país."});
+  function sinalizarFontes(origem) {
+    const falhas = [];
+    for (const id of FONTES_AVISOS) {
+      if (!noBrasil()) {
+        fontes.atualizar(id, {motivo: AVISOS_EXTERIOR});
+        continue;
+      }
+      const fonte = origem[id];
+      const erro = !fonte || Boolean(fonte.erro);
+      if (erro) falhas.push(catalogo[id].nome);
+      fontes.atualizar(id, {
+        hora: Date.parse(fonte?.atualizado), falhou: fonte?.pendente ? null : erro
+      });
+    }
+    const {metar} = origem;
     fontes.atualizar("metar", aeroporto || metar.erro ? {
       motivo: "", hora: aeroporto?.instante, falhou: Boolean(metar.erro)
     } : {motivo: metar.pendente ? "Consultando" : "Sem aeroporto com boletim recente por perto"});
-    fontes.atualizar("defesacivil", defesacivil ? {
-      motivo: "", hora: Date.parse(defesacivil.atualizado), falhou: defesacivil.pendente ? null : Boolean(defesacivil.erro)
-    } : {motivo: "Fora do Brasil. Consulte o serviço oficial do país."});
-    aviso("falha-fontes", [["INMET", noBrasil() && inmet.erro], ["Defesa Civil", defesacivil?.erro], ["Aeroporto", metar.erro]]
-      .filter(([, erro]) => erro).map(([nome]) => nome + " indisponível.").join(" "));
+    if (metar.erro) falhas.push("Aeroporto");
+    aviso("falha-fontes", falhas.map(nome => nome + " indisponível.").join(" "));
   }
 
   return {
+    consultando() {
+      atualizarAvisos();
+    },
     receber(resposta) {
-      const {metar, inmet, defesacivil} = resposta.fontes;
+      const {metar} = resposta.fontes;
       const novo = lerAeroporto(resposta.aeroporto);
       // Sem resposta nova, manter por um tempo o que já veio deste mesmo lugar.
       const vigente = Date.now() - aeroporto?.instante < 120 * MINUTO;
       if (novo || !(metar.pendente || metar.erro) || !vigente) aeroporto = novo;
       // Uma fonte sem resposta não apaga os avisos dela que já estão na tela.
-      const semResposta = Object.entries({"INMET": inmet, "Defesa Civil": defesacivil})
-        .filter(([nome, f]) => f && (f.pendente || f.erro) && !resposta.avisos.some(a => a.fonte === nome))
-        .map(([nome]) => nome);
-      avisos = [...avisos.filter(a => semResposta.includes(a.fonte)), ...resposta.avisos];
+      if (noBrasil() && Array.isArray(resposta.avisos)) {
+        const novos = resposta.avisos;
+        const semResposta = FONTES_AVISOS.filter(id => !avisosConfirmados(resposta.fontes[id]))
+          .map(id => catalogo[id].nome).filter(nome => !novos.some(a => a.fonte === nome));
+        avisos = [...avisos.filter(a => semResposta.includes(a.fonte)), ...novos];
+      }
+      atualizarAvisos(resposta);
       exibir(metar.pendente);
       sinalizarFontes(resposta.fontes);
     },
     falhou() {
-      for (const id of ["inmet", "defesacivil", "metar"]) fontes.atualizar(id, {falhou: true});
+      atualizarAvisos(null);
+      if (!aeroporto) $("origem-estacao").textContent = "Não foi possível consultar o aeroporto.";
+      for (const id of [...FONTES_AVISOS, "metar"]) fontes.atualizar(id, {falhou: true});
     },
     async atualizarHistorico() {
       try {
@@ -307,7 +355,7 @@ function iniciarObservacoes() {
     revisar() {
       const agora = Date.now();
       idadeMedicao(aeroporto, agora);
-      if (agora >= proximoBoletim) proximoBoletim = mostrarBoletins(avisos, aeroporto, agora);
+      if (agora >= proximoBoletim) proximoBoletim = mostrarBoletins(avisos, aeroporto, agora, pendencia);
     }
   };
 }
