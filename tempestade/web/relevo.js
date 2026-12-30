@@ -291,7 +291,7 @@ function iniciarRelevo() {
   // Janela: o quadrado de terreno carregado. Ela muda de lugar e de detalhe com a câmera.
   let janela = null, carregando = null, revisao;
   // Onde abrir a primeira janela, e a espera depois de uma falha.
-  let partida = null, tentativa, pausa = 15000, esperarAte = 0;
+  let partida = null, adiantamento, tentativa, pausa = 15000, esperarAte = 0;
   let gl, programa, locais, recursos, anisotropia, indices, visivel = false, quadroPedido = 0;
   let dados, erro = "", escolhido = -1, tocando = false, ciclo;
   let incompleto = "", comNomes = lerGuardado("tempestade.nomes") !== false;
@@ -319,8 +319,8 @@ function iniciarRelevo() {
     #else
     precision mediump float;
     #endif
-    uniform sampler2D u_normais, u_cores, u_ruas; uniform vec3 u_neutro, u_lado;
-    uniform float u_ampliacao, u_nomes;
+    uniform sampler2D u_normais, u_cores, u_ruas, u_agua; uniform vec3 u_neutro, u_mar, u_lado;
+    uniform float u_ampliacao, u_nomes, u_contorno_agua;
     varying vec2 v_uv; varying vec2 v_celula; varying float v_lado;
     void main() {
       if (v_lado > .5) { gl_FragColor = vec4(u_lado, 1.); return; }
@@ -329,9 +329,14 @@ function iniciarRelevo() {
       vec3 n = normalize(vec3(-s * u_ampliacao, 1.));
       float luz = clamp(1. + .5 * (dot(n, normalize(vec3(-.6, .6, .8))) / .6860 - 1.), .72, 1.08);
       vec4 c = texture2D(u_cores, v_celula);
-      bool vazia = c.a < .5 || t.b < .5 || v_celula.x < 0. || v_celula.x > 1. || v_celula.y < 0. || v_celula.y > 1.;
+      bool vazia = c.a < .5 || v_celula.x < 0. || v_celula.x > 1. || v_celula.y < 0. || v_celula.y > 1.;
       vec4 rua = texture2D(u_ruas, vec2(v_uv.x, 1. - v_uv.y)) * u_nomes * .8;
-      gl_FragColor = vec4((vazia ? u_neutro : c.rgb) * luz * (1. - rua.a) + rua.rgb, 1.);
+      vec3 cor = (vazia || (u_contorno_agua < .5 && t.b > .25 && t.b < .75) ? u_neutro : c.rgb) * luz;
+      // Água pelo contorno do OpenStreetMap ou, enquanto ele não chega, pela altitude.
+      float agua = u_contorno_agua > .5 ? texture2D(u_agua, vec2(v_uv.x, 1. - v_uv.y)).a : 1. - step(.25, t.b);
+      cor = mix(cor, u_mar, smoothstep(.35, .65, agua));
+      cor = mix(cor, vec3(.86, .94, 1.), .55 * (1. - smoothstep(0., .4, abs(agua - .5))));
+      gl_FragColor = vec4(cor * (1. - rua.a) + rua.rgb, 1.);
     }`;
 
   function mensagem(texto, em2d = false) {
@@ -372,16 +377,21 @@ function iniciarRelevo() {
       return p;
     };
   }
-  const vagas = {livres: 8, fila: []};
+  const vagas = {livres: 8, fila: new Map(), antes: []};
   async function buscar(url) {
     if (vagas.livres) vagas.livres--;
-    else await new Promise(r => vagas.fila.push(r));
+    else {
+      while (vagas.fila.has(url)) url += "#";  // Cada pedido tem a sua vez.
+      await new Promise(r => vagas.fila.set(url, r));
+    }
     try {
       const res = await fetch(url, {signal: AbortSignal.timeout(25000)});
       if (!res.ok) throw new Error("HTTP " + res.status);
       return await res.blob();
     } finally {
-      const proximo = vagas.fila.shift();
+      const seguinte = vagas.antes.find(u => vagas.fila.has(u)) || vagas.fila.keys().next().value;
+      const proximo = vagas.fila.get(seguinte);
+      vagas.fila.delete(seguinte);
       if (proximo) proximo();
       else vagas.livres++;
     }
@@ -415,8 +425,12 @@ function iniciarRelevo() {
     const minha = carregando = j;
     ocupado(true);
     const {lista, xa, ya, colunas, linhas} = blocosDe(j, z);
-    const chavesRuas = blocosDe(j, ruas).lista.map(l => l[2]), vetores = chavesRuas.map(blocoRuas);
-    const lidos = await Promise.allSettled(lista.map(([, , chave]) => blocoRelevo(chave)));
+    const chavesRuas = blocosDe(j, ruas).lista.map(l => l[2]);
+    // Primeiro um terreno simples, depois o detalhe e por fim as ruas. O que sobrou de outro lugar espera.
+    vagas.antes = [...[...blocosDe(j, z - 2).lista, ...lista].map(l => "/mapa/relevo/atual/" + l[2]), ...chavesRuas.map(c => "/mapa/ruas/atual/" + c)];
+    if (!janela || lado > janela.lado || foraDaJanela(x0, y0)) mostrarPrevia(j, z - 2, lista);
+    const alturas = lista.map(([, , chave]) => blocoRelevo(chave)), vetores = chavesRuas.map(blocoRuas);
+    const lidos = await Promise.allSettled(alturas);
     if (carregando !== minha) return;
     const falharam = lidos.filter(r => r.status === "rejected").length;
     fontes.atualizar("terreno", {falhou: falharam > 0});
@@ -433,19 +447,7 @@ function iniciarRelevo() {
       tentarDepois();
       return idade();
     }
-    j.largura = colunas * 256;
-    j.xa = xa * 256;
-    j.ya = ya * 256;
-    j.h = new Float32Array(j.largura * linhas * 256).fill(NaN);
-    lidos.forEach((r, i) => {
-      if (r.status === "rejected") return;
-      const cx = (lista[i][0] - xa) * 256, cy = (lista[i][1] - ya) * 256;
-      for (let y = 0; y < 256; y++) j.h.set(r.value.subarray(y * 256, y * 256 + 256), (cy + y) * j.largura + cx);
-    });
-    if (fecharFalhas(j.h, j.largura)) {
-      j.validas = Uint8Array.from(j.h, v => Number.isNaN(v) ? 0 : 1);
-      for (let i = 0; i < j.h.length; i++) if (Number.isNaN(j.h[i])) j.h[i] = 0;
-    }
+    montar(j, {lista, xa, ya, colunas, linhas}, lidos);
     j.faltam = lista.filter((_, i) => lidos[i].status === "rejected").map(l => [blocoRelevo, l[2]]);
     incompleto = falharam ? "Relevo incompleto." : "";
     trocarJanela(j);
@@ -460,6 +462,7 @@ function iniciarRelevo() {
     fontes.atualizar("ruas", {falhou: prontas.some(r => r.status === "rejected")});
     j.blocos = prontas.filter(r => r.status === "fulfilled").map(r => r.value);
     j.faltam.push(...chavesRuas.filter((_, i) => prontas[i].status === "rejected").map(chave => [blocoRuas, chave]));
+    if (j.blocos.length === prontas.length) lerAguas(j);
     if (j.faltam.length) tentarDepois();
     else {
       clearTimeout(tentativa);
@@ -467,7 +470,53 @@ function iniciarRelevo() {
     }
     prepararNomes();
     if (recursos) pintarRuas();
-    pedir();
+    mostrarFicha();
+    adiantar(j);
+  }
+
+  const foraDaJanela = (x, y) => Math.max(Math.abs(x - janela.x0), Math.abs(y - janela.y0)) * janela.k > janela.lado / 2;
+
+  // O mesmo lugar com poucos blocos, para haver terreno na tela enquanto o detalhe não chega.
+  async function mostrarPrevia(j, z, lista) {
+    const p = {...j, previa: true, n: 256 * 2 ** z, faltam: lista.map(l => [blocoRelevo, l[2]])}, blocos = blocosDe(p, z);
+    const lidos = await Promise.allSettled(blocos.lista.map(l => blocoRelevo(l[2])));
+    if (carregando !== j || lidos.some(r => r.status === "rejected")) return;
+    montar(p, blocos, lidos);
+    trocarJanela(p);
+    mensagem("");
+    ocupado(true);
+    atualizarTela();
+  }
+
+  // Com o mapa parado, baixa o nível de zoom seguinte.
+  function adiantar(j) {
+    clearTimeout(adiantamento);
+    const seguinte = niveisRelevo[j.nivel + 1];
+    if (!seguinte || navigator.connection?.saveData) return;
+    adiantamento = setTimeout(() => {
+      if (janela !== j || carregando || !visivel || document.hidden) return;
+      const [x0, y0] = paraMundo(camera.x, camera.y), alvo = {...j, x0, y0, lado: seguinte.lado};
+      for (const l of blocosDe(alvo, seguinte.relevo - (celular ? 1 : 0)).lista) blocoRelevo(l[2]);
+      for (const l of blocosDe(alvo, seguinte.ruas).lista) blocoRuas(l[2]);
+    }, 1200);
+  }
+
+  // Junta os blocos lidos numa grade só de altitudes.
+  function montar(j, {lista, xa, ya, colunas, linhas}, lidos) {
+    j.incompleta = lidos.some(r => r.status === "rejected");
+    j.largura = colunas * 256;
+    j.xa = xa * 256;
+    j.ya = ya * 256;
+    j.h = new Float32Array(j.largura * linhas * 256).fill(NaN);
+    lidos.forEach((r, i) => {
+      if (r.status === "rejected") return;
+      const cx = (lista[i][0] - xa) * 256, cy = (lista[i][1] - ya) * 256;
+      for (let y = 0; y < 256; y++) j.h.set(r.value.subarray(y * 256, y * 256 + 256), (cy + y) * j.largura + cx);
+    });
+    if (fecharFalhas(j.h, j.largura)) {
+      j.validas = Uint8Array.from(j.h, v => Number.isNaN(v) ? 0 : 1);
+      for (let i = 0; i < j.h.length; i++) if (Number.isNaN(j.h[i])) j.h[i] = 0;
+    }
   }
 
   // A pausa dobra a cada falha, de 15 s até 5 min.
@@ -566,8 +615,12 @@ function iniciarRelevo() {
     return validas[Math.floor((y0 - y / k) * n - ya) * largura + Math.floor((x0 + x / k) * n - xa)] === 1;
   }
 
-  // O INPE também publica células que pegam parte do mar. Ao nível do mar, o terreno fica neutro.
-  const terraFirme = (x, y) => valida(x, y) && altitude(x, y) > .5;
+  // O INPE também publica células que pegam parte do mar. Sobre a água, a temperatura não aparece.
+  function terraFirme(x, y) {
+    if (!janela?.agua) return valida(x, y) && altitude(x, y) > .5;
+    const T = Math.sqrt(janela.agua.length), em = v => limitar(Math.floor(v / janela.lado * T + T / 2), 0, T - 1);
+    return janela.agua[em(-y) * T + em(x)] < 128;
+  }
 
   // GPU
 
@@ -586,12 +639,13 @@ function iniciarRelevo() {
     if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) return false;
     gl.useProgram(programa);
     locais = {};
-    for (const nome of ["mvp", "ampliacao", "grade", "normais", "cores", "ruas", "neutro", "lado", "nomes"]) {
+    for (const nome of ["mvp", "ampliacao", "grade", "normais", "cores", "ruas", "agua", "contorno_agua", "mar", "neutro", "lado", "nomes"]) {
       locais[nome] = gl.getUniformLocation(programa, "u_" + nome);
     }
     gl.uniform1i(locais.normais, 0);
     gl.uniform1i(locais.cores, 1);
     gl.uniform1i(locais.ruas, 2);
+    gl.uniform1i(locais.agua, 3);
     anisotropia = gl.getExtension("EXT_texture_filter_anisotropic");
     recursos = indices = null;
     gl.enable(gl.DEPTH_TEST);
@@ -620,7 +674,7 @@ function iniciarRelevo() {
 
   function apagarRecursos() {
     if (!recursos || !gl) return;
-    for (const t of [recursos.normais, recursos.cores, recursos.ruas]) gl.deleteTexture(t);
+    for (const t of [recursos.normais, recursos.cores, recursos.ruas, recursos.agua]) gl.deleteTexture(t);
     gl.deleteBuffer(recursos.terreno.v);
     recursos = null;
   }
@@ -663,28 +717,54 @@ function iniciarRelevo() {
     }
     recursos = {terreno: malhaGl(vertices, indices)};
 
-    const T = celular ? 512 : 1024, passo = lado / T, normais = new Uint8Array(T * T * 4), M = T + 2, alt = new Float32Array(M * M);
+    const T = janela.previa ? 256 : celular ? 512 : 1024, passo = lado / T, normais = new Uint8Array(T * T * 4), M = T + 2, alt = new Float32Array(M * M);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) alt[j * M + i] = altitude((i - .5) * passo - meio, (j - .5) * passo - meio);
     for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const p = (j + 1) * M + i + 1, d = (j * T + i) * 4;
       const inclinacao = (a, b) => limitar(Math.round((a - b) / (2 * passo) * 64 + 128), 0, 255);
       normais[d] = inclinacao(alt[p + 1], alt[p - 1]);
       normais[d + 1] = inclinacao(alt[p + M], alt[p - M]);
-      normais[d + 2] = alt[p] > .5 && (!janela.validas || valida((i + .5) * passo - meio, (j + .5) * passo - meio)) ? 255 : 0;
+      // 255 é terra, 0 é mar e 128 é terreno que não chegou. No mar fundo a altitude também não vale.
+      const vale = !janela.validas || valida((i + .5) * passo - meio, (j + .5) * passo - meio);
+      normais[d + 2] = vale ? (alt[p] > .5 ? 255 : 0) : janela.incompleta ? 128 : 0;
       normais[d + 3] = 255;
     }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     recursos.normais = textura(0, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T, T, 0, gl.RGBA, gl.UNSIGNED_BYTE, normais);
     recursos.cores = textura(1, gl.NEAREST);
+    recursos.agua = textura(3, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     recursos.ruas = textura(2, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     pintar();
     if (janela.blocos) pintarRuas();
   }
 
+  // Contorno da água. A cópia na memória responde ao clique.
+  let folhaAgua;
+  function lerAguas(j) {
+    if (!folhaAgua) {
+      folhaAgua = document.createElement("canvas");
+      folhaAgua.width = folhaAgua.height = celular ? 1024 : 2048;
+    }
+    const c = folhaAgua.getContext("2d", {willReadFrequently: true}), T = folhaAgua.width;
+    desenharAguas(c, j.blocos, j);
+    const pixels = c.getImageData(0, 0, T, T).data;
+    j.agua = new Uint8Array(T * T);
+    for (let i = 0; i < j.agua.length; i++) j.agua[i] = pixels[i * 4 + 3];
+  }
+
   let folha;
   function pintarRuas() {
+    if (janela.agua) {
+      const T = Math.sqrt(janela.agua.length);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, recursos.agua);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, T, T, 0, gl.ALPHA, gl.UNSIGNED_BYTE, janela.agua);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
     if (!folha) {
       folha = document.createElement("canvas");
       folha.width = folha.height = Math.min(celular ? 1024 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -831,7 +911,9 @@ function iniciarRelevo() {
     gl.uniform1f(locais.ampliacao, ampliacao);
     gl.uniform4fv(locais.grade, recursos.grade);
     gl.uniform1f(locais.nomes, comNomes ? 1 : 0);
+    gl.uniform1f(locais.contorno_agua, janela.agua ? 1 : 0);
     gl.uniform3fv(locais.neutro, corDe("neutro"));
+    gl.uniform3fv(locais.mar, corDe("mar"));
     gl.uniform3fv(locais.lado, corDe("lado-relevo"));
     usar(recursos.terreno);
     $("agulha").style.transform = `rotate(${-camera.azimute}deg)`;
@@ -1062,8 +1144,8 @@ function iniciarRelevo() {
       const firme = terraFirme(x, y), perto = nomePerto(x, y);
       const graus = (v, a, b) => numero(Math.abs(v), 3) + "° " + (v < 0 ? a : b);
       conteudo = elemento("div", null, "ficha-estacao");
-      conteudo.append(elemento("h3", firme ? (perto ? "Perto de " + perto : "Terreno") : "Nível do mar"), elemento("p", graus(lat, "S", "N") + " · " + graus(lon, "O", "L")),
-        elemento("strong", "Estimativa · " + (!firme ? "não exibida no mar" : Number.isFinite(t) ? grausCalor(t) : "sem dados")),
+      conteudo.append(elemento("h3", firme ? (perto ? "Perto de " + perto : "Terreno") : "Água"), elemento("p", graus(lat, "S", "N") + " · " + graus(lon, "O", "L")),
+        elemento("strong", "Estimativa · " + (!firme ? "não exibida sobre a água" : Number.isFinite(t) ? grausCalor(t) : "sem dados")),
         elemento("p", "INPE (SAMeT)" + (quadro ? " · " + dataCurta.format(quadro.tempo) : "") + " · célula de 5 km"),
         ...firme && Number.isFinite(fina) ? [elemento("strong", "Malha de " + malha.nome() + " · " + grausCalor(fina)), elemento("p", "Estimativa do painel")] : [],
         elemento("strong", "Altitude · " + (valida(x, y) ? numero(altitude(x, y)) + " m" : "sem dados")),

@@ -96,7 +96,7 @@ No tema Globo, cada coluna sobre a região é uma das próximas 48 horas: a altu
 
 No mapa, clique em **Calor**. Cada quadro é uma célula de cerca de 5 km, com a temperatura estimada pelo INPE, e cada pino é a medição de um aeroporto.
 
-Em **Relevo 3D**, arraste para mover, use a roda do mouse para aproximar e o botão direito para girar e inclinar. No celular, um dedo move, a pinça aproxima e dois dedos inclinam. A busca leva a outra cidade, bairro ou rua sem trocar a região do painel. Clique no terreno para ver a estimativa e a altitude.
+Em **Relevo 3D**, arraste para mover, use a roda do mouse para aproximar e o botão direito para girar e inclinar. No celular, um dedo move, a pinça aproxima e dois dedos inclinam. A busca leva a outra cidade, bairro ou rua sem trocar a região do painel. Clique no terreno para ver a estimativa e a altitude. O azul é água: mar, rios e lagoas. O cinza é falta de dados do INPE.
 
 Em **Malha** você escolhe quadros de 2,5 km, 1 km ou 500 m. O painel calcula esses valores pela média das células vizinhas do INPE. Eles suavizam as cores, mas não são medições novas nem mostram o calor de uma rua.
 

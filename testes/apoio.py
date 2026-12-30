@@ -48,8 +48,9 @@ class SemRede(unittest.TestCase):
         self.enterContext(patch.object(rede, "_inicios", deque()))
         self.http = self.enterContext(patch.object(rede._http, "open"))
         self.imagens = self.enterContext(patch.object(mosaicos._http, "open"))
+        self.blocos = self.enterContext(patch.object(mosaicos._conexoes, "baixar"))
         self.alertas = self.enterContext(patch.object(defesacivil._http, "open"))
-        for http in (self.http, self.imagens, self.alertas):
+        for http in (self.http, self.imagens, self.blocos, self.alertas):
             http.side_effect = AssertionError("Requisição inesperada")
         self.enterContext(patch.dict(defesacivil._estado))
 

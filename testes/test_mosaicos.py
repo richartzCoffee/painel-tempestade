@@ -1,8 +1,11 @@
+import http.client
+import http.server
 import json
 import os
 import tempfile
 import threading
 import time
+import unittest
 import urllib.error
 from pathlib import Path
 from unittest.mock import patch
@@ -98,8 +101,9 @@ class Mapa(SemRede):
 
     def test_relevo_em_toda_a_area_do_inpe(self):
         self.imagens.side_effect = lambda *a, **k: Resposta(PNG)
-        self.assertEqual(self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2322)[2], 7 * 86400)
-        self.assertIn("terrarium/12/1517/2322.png", self.imagens.call_args.args[0].full_url)
+        self.blocos.side_effect = lambda *_: (200, PNG)
+        self.assertEqual(self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2322)[2], 180 * 86400)
+        self.assertIn("terrarium/12/1517/2322.png", self.blocos.call_args.args[0])
         self.mapa.obter(SP, "relevo", "atual", 12, 1365, 2083)  # Manaus, a mais de 500 km.
         for z, x, y in ((14, 6069, 9291), (12, 1950, 1569), (8, 85, 130)):  # Zoom demais, Lisboa e zoom de menos.
             with self.assertRaises(mosaicos.ForaDaRegiao):
@@ -109,12 +113,12 @@ class Mapa(SemRede):
 
     def test_ruas_usam_o_endereco_do_indice(self):
         indice = {"tiles": ["https://tiles.openfreemap.org/planet/2026_pt/{z}/{x}/{y}.pbf"]}
-        self.imagens.side_effect = [Resposta(indice), Resposta(b"\x1aabc")]
+        self.blocos.side_effect = [(200, json.dumps(indice).encode()), (200, b"\x1aabc")]
         self.assertEqual(self.mapa.obter(SP, "ruas", "atual", 14, 6069, 9291)[1], "application/x-protobuf")
-        self.assertEqual(self.imagens.call_args.args[0].full_url,
+        self.assertEqual(self.blocos.call_args.args[0],
                          "https://tiles.openfreemap.org/planet/2026_pt/14/6069/9291.pbf")
         outra = mosaicos.Mosaicos(self.pasta / "outra", 10_000)
-        self.imagens.side_effect = [Resposta({"tiles": ["https://exemplo.com/{z}/{x}/{y}.pbf"]})]
+        self.blocos.side_effect = [(200, b'{"tiles": ["https://exemplo.com/{z}/{x}/{y}.pbf"]}')]
         with self.assertRaises(FonteIndisponivel):
             outra.obter(SP, "ruas", "atual", 14, 6069, 9291)
 
@@ -123,3 +127,41 @@ class Mapa(SemRede):
         with self.assertRaises(FonteIndisponivel):
             self.mapa.obter(SP, "escuro", "atual", *TILE)
         self.assertFalse(self.pasta.exists())
+
+    def test_codigo_de_erro_do_relevo(self):
+        self.blocos.side_effect = lambda *_: (404, b"")
+        with self.assertRaises(FonteIndisponivel):
+            self.mapa.obter(SP, "relevo", "atual", 12, 1517, 2322)
+
+
+class Conexoes(unittest.TestCase):
+    def test_conexao_reusada_e_refeita(self):
+        portas = []
+
+        class Fonte(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                portas.append(self.client_address[1])
+                self.send_response(404 if self.path == "/falta" else 200)
+                self.send_header("Content-Length", "3")
+                self.end_headers()
+                self.wfile.write(b"abc")
+                if self.path == "/fecha":
+                    self.close_connection = True  # Sem avisar, como faz uma fonte após a espera.
+
+            def log_message(self, *_):
+                pass
+
+        fonte = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fonte)
+        threading.Thread(target=fonte.serve_forever, daemon=True).start()
+        self.addCleanup(fonte.server_close)
+        self.addCleanup(fonte.shutdown)
+        self.enterContext(patch.object(mosaicos, "HTTPSConnection", http.client.HTTPConnection))
+        c, base = mosaicos._Conexoes(), "http://127.0.0.1:%d" % fonte.server_port
+        self.assertEqual([c.baixar(base + u, 9) for u in ("/a", "/falta", "/fecha", "/b")],
+                         [(200, b"abc"), (404, b"abc"), (200, b"abc"), (200, b"abc")])
+        self.assertEqual(len(set(portas[:3])), 1)
+        self.assertNotEqual(portas[3], portas[2])
+        self.assertEqual(c.baixar(base + "/a", 2), (200, b"ab"))  # Acima do limite, a conexão não volta.
+        self.assertEqual(c._livres[base[7:]], [])

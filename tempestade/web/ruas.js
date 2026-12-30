@@ -25,8 +25,8 @@ function lerRuas(bytes, z, tx, ty) {
       usar(Math.floor(chave / 8), valor, a, c.p, tipo);
     }
   }
-  const saida = {lugares: [], nomes: [], vias: []}, n = 2 ** z;
-  const destino = {place: "lugares", transportation_name: "nomes", transportation: "vias"};
+  const saida = {lugares: [], nomes: [], vias: [], aguas: []}, n = 2 ** z;
+  const destino = {place: "lugares", transportation_name: "nomes", transportation: "vias", water: "aguas"};
 
   function camada(p, fim) {
     let nome = "", extensao = 4096;
@@ -57,7 +57,9 @@ function lerRuas(bytes, z, tx, ty) {
         else if (campo === 4) geometria = {p: i, fim: f};
       });
       const rotulo = dados["name:pt"] || dados.name;
-      if (!geometria || (tipo !== 2 && nome !== "place") || (nome !== "transportation" && !rotulo)) continue;
+      const agua = nome === "water";
+      if (!geometria || (agua ? tipo !== 3 || dados.class === "swimming_pool" :
+        (tipo !== 2 && nome !== "place") || (nome !== "transportation" && !rotulo))) continue;
       let x = 0, y = 0, linha;
       const passo = () => { const v = varint(geometria); return v % 2 ? -(v + 1) / 2 : v / 2; };
       while (geometria.p < geometria.fim) {
@@ -70,7 +72,8 @@ function lerRuas(bytes, z, tx, ty) {
           linha.push((tx + x / extensao) / n, (ty + y / extensao) / n);
         }
       }
-      if (nome === "place") {
+      if (agua) lista.push(linhas);
+      else if (nome === "place") {
         const [mx, my] = linhas[0];
         // A borda de cada bloco repete lugares do vizinho.
         if (mx >= tx / n && mx < (tx + 1) / n && my >= ty / n && my < (ty + 1) / n) {
@@ -113,6 +116,22 @@ function desenharRuas(ctx, blocos, {x0, y0, k, lado}) {
     ctx.strokeStyle = `rgba(255,255,255,${forca})`;
     ctx.lineWidth = largura;
     ctx.stroke(caminho);
+  }
+}
+
+// Mar, rios e lagoas. Os anéis internos giram ao contrário: são ilhas e ficam de fora.
+function desenharAguas(ctx, blocos, {x0, y0, k, lado}) {
+  const T = ctx.canvas.width, escala = T / lado;
+  ctx.clearRect(0, 0, T, T);
+  ctx.fillStyle = "#fff";
+  for (const bloco of blocos) for (const aneis of bloco.aguas) {
+    ctx.beginPath();
+    for (const pontos of aneis) for (let i = 0; i < pontos.length; i += 2) {
+      const x = ((pontos[i] - x0) * k + lado / 2) * escala, y = ((pontos[i + 1] - y0) * k + lado / 2) * escala;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.fill();
   }
 }
 

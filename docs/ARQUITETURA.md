@@ -61,6 +61,8 @@ O INPE publica uma grade por hora, com 821 × 821 células de 0,05° (cerca de 5
 
 O painel não preenche falhas nem mistura as fontes: a cor é a estimativa do INPE, e o pino é a medição do aeroporto. A malha menor que 5 km é uma interpolação bilinear feita no navegador, sempre identificada como estimativa do painel.
 
+O relevo aparece em três passos: um terreno simples, com poucos blocos, depois o detalhe e por fim as ruas e a água. Com o mapa parado, a página baixa o próximo nível de zoom. O servidor reusa as conexões com as fontes de altitude e de ruas (`_Conexoes`, em `mosaicos.py`). O contorno da água vem do OpenStreetMap; sem ele, a altitude indica o mar.
+
 ## O índice de risco
 
 ```

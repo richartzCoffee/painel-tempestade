@@ -925,7 +925,7 @@ dialog h2 { color: var(--texto) }
 }
 
 /* Calor: a escala é a mesma no mapa e no relevo */
-:root { --flutuante: rgb(25 27 28 / 93%); --neutro: #6d7173; --lado-relevo: #3a2a22; --linha-relevo: #ff6a2b }
+:root { --flutuante: rgb(25 27 28 / 93%); --neutro: #6d7173; --mar: #1b3fa6; --lado-relevo: #3a2a22; --linha-relevo: #ff6a2b }
 .barra-vista { display: flex; margin-bottom: 8px }
 .vistas { display: flex; gap: 4px }
 .barra-vista button { min-height: 36px; padding-inline: 12px; gap: 6px; background: var(--faixa); border: var(--linha); font-size: 13px }
@@ -941,6 +941,7 @@ dialog h2 { color: var(--texto) }
 .legenda .sem-calor { margin-top: 6px }
 .sem-calor[hidden] { display: none }
 .sem-calor::before { content: ""; width: 14px; height: 10px; background: var(--neutro); border: 1px solid #ffffff55 }
+.sem-calor.agua::before { background: var(--mar) }
 .chaves-calor { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px }
 .chaves-calor[hidden] { display: none }
 .ferramentas { flex-wrap: wrap }

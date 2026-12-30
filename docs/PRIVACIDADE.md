@@ -9,7 +9,7 @@ A região configurada costuma indicar onde você mora. Por isso, trate o banco e
 | Onde | O quê | Como apagar |
 |---|---|---|
 | Banco SQLite, no servidor | regiões já configuradas, previsões, boletins de aeroporto e as suas medições | a **Administração** apaga previsões e boletins; `tempestade apagar-medicoes --sim` apaga as medições da região configurada; `tempestade apagar-tudo --sim` apaga tudo, de todos os lugares |
-| Pasta `mapa`, no servidor | imagens do mapa da região configurada | são apagadas quando vencem ou quando você troca de região |
+| Pasta `mapa`, no servidor | imagens do mapa da região configurada e blocos dos lugares vistos no relevo 3D | são apagadas quando vencem (as altitudes, em 180 dias) ou quando você troca de região |
 | Pasta `calor`, no servidor | as 24 últimas grades de temperatura da América do Sul, iguais para qualquer região | são trocadas a cada hora; apague a pasta para remover tudo |
 | Navegador (`localStorage`) | até 6 regiões recentes, o intervalo de atualização, o tema (Missão ou Globo) a vista central de cada tema (Globo, Mapa ou Relevo 3D), a malha do calor e se os nomes aparecem no relevo | limpe os dados do site no navegador |
 
@@ -33,7 +33,7 @@ Para funcionar, o servidor do painel consulta serviços de terceiros, que veem o
 | INPE | nada sobre a região: o arquivo cobre a América do Sul inteira |
 | INMET e Defesa Civil (IDAP) | nada sobre a região: a lista completa é filtrada no seu computador |
 | NASA GIBS, RainViewer e Esri | a parte do mapa que está na tela, dentro da região |
-| Terrain Tiles (AWS) e OpenFreeMap | os blocos de terreno e de ruas do lugar visto no relevo 3D; ao aproximar, cada bloco tem de 2 a 5 km de lado |
+| Terrain Tiles (AWS) e OpenFreeMap | os blocos de terreno e de ruas do lugar visto no relevo 3D e do próximo nível de zoom; ao aproximar, cada bloco tem de 2 a 5 km de lado |
 
 O navegador impede que a página se conecte a qualquer endereço que não seja o do próprio painel (`Content-Security-Policy`).
 
