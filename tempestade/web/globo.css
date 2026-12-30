@@ -1,0 +1,303 @@
+/* Paleta e retícula */
+:root[data-tema="globo"] {
+  --fundo: #000;
+  --painel: rgb(6 6 6 / 94%);
+  --faixa: #151515;
+  --linha: 1px solid #333;
+  --texto: #fff;
+  --rotulo: #bcbcbc;
+  --laranja: #fff;
+  --vermelho: #d8344f;
+  --verde: #21b573;
+  --ambar: #ffb238;
+  --menta: #35c98a;
+  --atencao: #ffcf5a;
+  --alto: #ff9238;
+  --muito: #ff4d63;
+  --espaco: 12px;
+  --marca: linear-gradient(#eee 0 0);
+  --segmentos: linear-gradient(90deg, #fff 30px, transparent 30px calc(100% - 6px), #fff 0),
+    repeating-linear-gradient(90deg, #777 0 12px, transparent 12px 16px);
+  font-family: system-ui, sans-serif;
+  background-color: #000;
+  background-image: radial-gradient(#303030 1px, transparent 1px),
+    linear-gradient(#101010 1px, transparent 1px), linear-gradient(90deg, #101010 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 12.5px 12.5px, 0 0, 0 0;
+}
+
+:root[data-tema="globo"] :is(button, summary, .trilho a, .acoes-medicoes a, .selo, .severidade, #estado-estacao,
+  .estado-fonte strong, .sinal, .eventos p, .oficial, .balao, .tabela, .consulta, #lista-fontes li,
+  #sugestoes li, #recentes button, input:not([type=range]), select, .cursor-serie span),
+:root[data-tema="globo"] :is(#estado-estacao, .eventos p, .oficial summary)::before {
+  border-radius: 0;
+}
+:root[data-tema="globo"] :is(button:not(:disabled, [aria-pressed=true]):hover, summary:hover, .trilho a:hover, .acoes-medicoes a:hover),
+:root[data-tema="globo"] :is(#recentes button:hover, #sugestoes li:hover, #sugestoes [aria-selected=true]) {
+  background-color: #292929;
+  color: white;
+}
+:root[data-tema="globo"] :focus-visible { outline-color: var(--ambar) }
+:root[data-tema="globo"] :is(.balao, .consulta, input:not([type=range]), select, thead th, .tabela th:first-child) {
+  background-color: #101010;
+}
+:root[data-tema="globo"] :is(input:not([type=range]), select, .quadrado, .acoes-medicoes :is(button, a)) { border-color: #666 }
+:root[data-tema="globo"] #uso-admin th:last-child { white-space: nowrap }
+:root[data-tema="globo"] :is(.selo, #estado-estacao, .estado-fonte strong, .severidade) {
+  background: #060606;
+  border-color: color-mix(in srgb, currentColor 60%, black);
+}
+:root[data-tema="globo"] :is(.sinal.ok, #estado-estacao.recente::before) { background: var(--verde) }
+:root[data-tema="globo"] #estado-avisos.normal { --cor: var(--verde) }
+
+/* Faixas de navegação */
+:root[data-tema="globo"] .trilho {
+  background: repeating-linear-gradient(#777 0 1px, transparent 1px 32px) 100% 12px / 5px 100% no-repeat black;
+  border-right: 1px dotted #666;
+}
+:root[data-tema="globo"] .trilho [aria-current] {
+  background: linear-gradient(90deg, #222, #080808);
+  box-shadow: inset 3px 0 white;
+  color: white;
+}
+:root[data-tema="globo"] .marca circle { fill: var(--vermelho) }
+:root[data-tema="globo"] .topo {
+  background: repeating-linear-gradient(90deg, #888 0 1px, transparent 1px 32px) 0 100% / 100% 4px no-repeat black;
+  border-bottom: 1px dotted #666;
+}
+:root[data-tema="globo"] :is(h1, h2, h3, .medicoes summary) {
+  font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
+  font-stretch: expanded;
+  color: white;
+  font-weight: 800;
+}
+:root[data-tema="globo"] h1 { letter-spacing: .035em; text-transform: uppercase }
+:root[data-tema="globo"] #relogio { letter-spacing: .04em }
+:root[data-tema="globo"] .telemetria .rotulo { letter-spacing: .035em }
+
+/* Painéis com os quatro cantos de registro e títulos sublinhados */
+:root[data-tema="globo"] :is(.painel, dialog:not(#tela)) {
+  border: 1px solid #505050;
+  border-radius: 0;
+}
+:root[data-tema="globo"] .painel { position: relative }
+:root[data-tema="globo"] .painel::after,
+:root[data-tema="globo"] dialog:not(#tela)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  background:
+    var(--marca) left top, var(--marca) right top, var(--marca) left bottom, var(--marca) right bottom,
+    var(--marca) left top, var(--marca) right top, var(--marca) left bottom, var(--marca) right bottom;
+  background-repeat: no-repeat;
+  background-size: 10px 2px, 10px 2px, 10px 2px, 10px 2px, 2px 10px, 2px 10px, 2px 10px, 2px 10px;
+}
+:root[data-tema="globo"] :is(.regional, dialog:not(#tela))::after { inset: 0 }
+:root[data-tema="globo"] dialog:not(#tela) { background: #080808 }
+:root[data-tema="globo"] dialog:not(#tela)::after { z-index: 2 }
+:root[data-tema="globo"] .cabecalho,
+:root[data-tema="globo"] .painel > h2,
+:root[data-tema="globo"] .medicoes summary {
+  padding-bottom: 10px;
+  background-image: var(--segmentos);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: bottom;
+}
+:root[data-tema="globo"] dialog > .cabecalho { background-color: #080808; border: none }
+:root[data-tema="globo"] h2 { font-size: 13px; letter-spacing: .035em }
+:root[data-tema="globo"] :is(h2, .medicoes summary)::before {
+  content: "";
+  width: 5px;
+  height: 15px;
+  flex: none;
+  background: white;
+}
+:root[data-tema="globo"] :is(h2, h3, .medicoes summary) > .icone:first-child { display: none }
+:root[data-tema="globo"] .medicoes summary { padding-block: 0; font-size: 13px; text-transform: uppercase }
+:root[data-tema="globo"] #indice { color: white; font-weight: 650 }
+:root[data-tema="globo"] #escala text { font-size: 16px }
+:root[data-tema="globo"] .traco:not(.aceso) { stroke: #484848 }
+:root[data-tema="globo"] .divisao { stroke: #aaa }
+:root[data-tema="globo"] :is(#motivos, #motivos-hora) li::before {
+  margin-top: 7px;
+  transform: none;
+  width: 5px;
+  height: 5px;
+  background: #ccc;
+  border: 0;
+}
+:root[data-tema="globo"] :is(#boletins > p, #avisos p) { background: transparent; padding-left: 15px }
+:root[data-tema="globo"] .eventos p::before { left: 1px }
+:root[data-tema="globo"] .oficial { border-left: 2px solid var(--cor, var(--atencao)); background: #121212 }
+:root[data-tema="globo"] .automatica { column-gap: 4px; padding-inline: 10px }
+:root[data-tema="globo"] .automatica label { font-weight: 600 }
+:root[data-tema="globo"] #intervalo { padding-inline: 6px; font-weight: 500 }
+:root[data-tema="globo"] #proxima-busca { border-top: var(--linha); padding-top: 6px }
+
+/* Leituras e gráficos */
+:root[data-tema="globo"] :is(.leituras, .condicoes) { gap: 0; margin-top: 8px }
+:root[data-tema="globo"] :is(.leituras, .condicoes) > div {
+  padding: 5px 1px;
+  min-height: 32px;
+  border-radius: 0;
+  background: none;
+}
+:root[data-tema="globo"] :is(.leituras, .condicoes) > div + div { border-top: var(--linha) }
+:root[data-tema="globo"] :is(.leituras, .condicoes) dt { color: #ccc }
+:root[data-tema="globo"] :is(.leituras, .condicoes) dd { font-weight: 600 }
+:root[data-tema="globo"] #tendencia { font-weight: 400 }
+:root[data-tema="globo"] .recente :is(#idade-estacao, #origem-estacao) { color: #ccc }
+:root[data-tema="globo"] #origem-estacao { margin-top: 10px }
+:root[data-tema="globo"] .pico > svg { color: #eee }
+:root[data-tema="globo"] .pico > svg circle { fill: var(--cor); stroke: black }
+:root[data-tema="globo"] #barras rect { rx: 0 }
+:root[data-tema="globo"] .guia { stroke: #444; stroke-dasharray: 2 4 }
+:root[data-tema="globo"] #minigraficos article { border-radius: 0; border: var(--linha); background: #080808 }
+:root[data-tema="globo"] .serie {
+  color: white;
+  background: repeating-linear-gradient(90deg, #262626 0 1px, transparent 1px 12.5%);
+}
+
+/* O palco tem uma única linha de controles para as duas vistas. */
+:root[data-tema="globo"] #lugar-mapa {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 8px;
+  position: sticky;
+  top: var(--margem-topo);
+  height: max(580px, 100dvh - var(--margem-topo) - var(--espaco));
+  min-height: 0;
+  align-self: start;
+}
+:root[data-tema="globo"] .barra-vista,
+:root[data-tema="globo"] .vistas,
+:root[data-tema="globo"] .acoes-globo {
+  display: flex;
+  align-items: center;
+}
+:root[data-tema="globo"] .barra-vista { justify-content: space-between; font-size: 13px }
+:root[data-tema="globo"] .barra-vista button {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid #626262;
+  padding-inline: 12px;
+  background: #060606;
+  font-weight: 600;
+}
+:root[data-tema="globo"] .barra-vista button:hover { background: #272727 }
+:root[data-tema="globo"] .vistas button[aria-pressed=true] { color: black; border-color: white; background: white }
+:root[data-tema="globo"] .acoes-globo { gap: 5px }
+:root[data-tema="globo"] .acoes-globo button:not(#ampliar-globo) { padding: 0 }
+:root[data-tema="globo"] .barra-vista .icone { width: 17px; height: 17px }
+:root[data-tema="globo"][data-centro="mapa"] .acoes-globo,
+:root[data-tema="globo"][data-centro="globo"] #lugar-mapa > #regional { display: none }
+:root[data-tema="globo"][data-centro="globo"] #vista-globo {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  min-height: 0;
+  gap: 4px;
+  font-size: 12px;
+}
+:root[data-tema="globo"] .guia-globo,
+:root[data-tema="globo"] #legenda-globo {
+  color: var(--rotulo);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+}
+:root[data-tema="globo"] .guia-globo { border-top: 1px dotted #606060; padding-top: 8px }
+:root[data-tema="globo"] #posicao-globo { color: white; letter-spacing: .05em }
+:root[data-tema="globo"] #globo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  outline-offset: -3px;
+}
+:root[data-tema="globo"] #globo:active { cursor: grabbing }
+:root[data-tema="globo"] #legenda-globo {
+  border-top: 1px dotted #606060;
+  padding-block: 10px 5px;
+  justify-content: center;
+}
+:root[data-tema="globo"] #legenda-globo div { display: flex; gap: 12px; color: white }
+:root[data-tema="globo"] #legenda-globo span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  background: var(--cor);
+}
+
+/* Apenas a base recebe filtros. As imagens e as escalas meteorológicas mantêm as cores. */
+:root[data-tema="globo"] #regional {
+  --menta: #fff;
+  --flutuante: rgb(5 5 5 / 96%);
+  height: 100%;
+  top: auto;
+  background: black;
+}
+:root[data-tema="globo"] #mapa { background: #090909 }
+:root[data-tema="globo"] #mapa :is(.escuro, .satelite) { filter: grayscale(1) brightness(.68) }
+:root[data-tema="globo"] #regional :is(#titulo-mapa, .camadas, .bases, .controles, .coordenadas,
+  #aguarde, #mira, #alternar-legenda, .rede, .reproducao, .legenda, #sem-satelite,
+  #falhas:not(:empty), .atribuicao, button, .alvo span, .anel span, .leaflet-popup-content-wrapper) {
+  border-radius: 0;
+  border-color: #585858;
+  box-shadow: none;
+}
+:root[data-tema="globo"] #regional :is([aria-pressed=true], #alternar-legenda[aria-expanded=true]) {
+  color: white;
+  background: #282828;
+  box-shadow: inset 0 -2px white;
+}
+:root[data-tema="globo"] #regional button[aria-pressed=true]:hover { background: #414141 }
+:root[data-tema="globo"] #mapa :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip),
+:root[data-tema="globo"] #legenda { background: #080808 }
+:root[data-tema="globo"] .alvo span { color: white }
+:root[data-tema="globo"] #titulo-mapa { font-size: 12px; color: white }
+:root[data-tema="globo"] :is(#mapa .fechar-ficha, .coordenadas .icone, .ficha-estacao h3) { color: white }
+:root[data-tema="globo"] .simbolo-aeroporto { background: black; border-radius: 0; box-shadow: none }
+
+@media (min-width: 1200px) {
+  :root[data-tema="globo"] .principal {
+    grid-template-columns: clamp(296px, 22vw, 354px) minmax(0, 1fr) clamp(296px, 21.5vw, 344px);
+  }
+}
+@media (max-width: 1199px) {
+  :root[data-tema="globo"] #lugar-mapa { position: relative; top: auto; height: max(530px, 70svh) }
+  :root[data-tema="globo"] { --espaco: 8px }
+}
+@media (min-width: 800px) and (max-width: 999px) {
+  :root[data-tema="globo"] .topo h1 { font-size: 15px; letter-spacing: 0 }
+}
+@media (max-width: 799px) {
+  :root[data-tema="globo"] .trilho {
+    background: black;
+    border: none;
+    border-top: 1px dotted #777;
+  }
+  :root[data-tema="globo"] .trilho [aria-current] { box-shadow: inset 0 3px white; background: #171717 }
+  :root[data-tema="globo"] #lugar-mapa { grid-row: 1; height: max(560px, 72svh) }
+  :root[data-tema="globo"] .eventos { grid-row: 2 }
+  :root[data-tema="globo"] .barra-vista button { min-width: 44px; min-height: 44px }
+  :root[data-tema="globo"] .topo h1 { letter-spacing: 0 }
+}
+@media (max-width: 549px) {
+  :root[data-tema="globo"][data-centro="globo"] #lugar-mapa { height: calc(100vw + 150px) }
+  :root[data-tema="globo"] #ampliar-globo { padding-inline: 0 }
+  :root[data-tema="globo"] #ampliar-globo span { display: none }
+  :root[data-tema="globo"] .guia-globo { flex-direction: column; gap: 2px }
+  :root[data-tema="globo"] #legenda-globo div { gap: 10px }
+  :root[data-tema="globo"] .vistas button { padding-inline: 9px }
+}
+@media (max-height: 520px) {
+  :root[data-tema="globo"] #lugar-mapa { position: relative; top: auto }
+}

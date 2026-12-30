@@ -36,10 +36,12 @@ O servidor usa só a biblioteca padrão do Python (3.11 ou mais novo). A página
 
 ## Página
 
-Os arquivos de `tempestade/web/` são scripts clássicos, carregados na ordem de `index.html`. Cada um usa o que os anteriores definem.
+Em `tempestade/web/index.html`, o script `tema.js` aplica o tema escolhido antes de carregar as folhas de estilo para evitar uma troca de cores ao abrir a página. Os demais scripts usam `defer` e executam na ordem do HTML. No evento `DOMContentLoaded`, `tema.js` ativa os controles. O globo só é criado na primeira vez que aparece.
 
 | Arquivo | Responsabilidade |
 |---|---|
+| `tema.js` | escolha do tema e da vista central, desenho do globo em canvas com os contornos dos continentes no próprio arquivo e a previsão de 48 horas de `previsao.js` |
+| `painel.css`, `globo.css` | estilos comuns e tema padrão Missão em `painel.css`, ajustes exclusivos do tema Globo em `globo.css` |
 | `base.js` | funções comuns |
 | `lugar.js`, `escolha.js` | região e janela de busca |
 | `ajuda.js`, `fontes.js` | textos dos botões "i" e janela Fontes |

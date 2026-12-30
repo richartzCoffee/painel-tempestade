@@ -10,7 +10,9 @@ A região configurada costuma indicar onde você mora. Por isso, trate o banco e
 |---|---|---|
 | Banco SQLite, no servidor | regiões já configuradas, previsões, boletins de aeroporto e as suas medições | a **Administração** apaga previsões e boletins; `tempestade apagar-medicoes --sim` apaga as medições da região configurada; `tempestade apagar-tudo --sim` apaga tudo, de todos os lugares |
 | Pasta `mapa`, no servidor | imagens do mapa da região configurada | são apagadas quando vencem ou quando você troca de região |
-| Navegador (`localStorage`) | até 6 regiões recentes e o intervalo de atualização | limpe os dados do site no navegador |
+| Navegador (`localStorage`) | até 6 regiões recentes, o intervalo de atualização, o tema (Missão ou Globo) e a vista central do tema Globo (Globo ou Mapa) | limpe os dados do site no navegador |
+
+O tema e a vista valem só para aquele navegador. A escolha tem efeito imediato e não é enviada ao servidor.
 
 As coordenadas ficam guardadas com 3 casas decimais, o que equivale a cerca de 100 metros. Para não registrar o seu endereço, escolha a cidade em vez de um ponto do mapa sobre a sua casa.
 

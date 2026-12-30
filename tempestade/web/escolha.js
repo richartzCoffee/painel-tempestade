@@ -116,6 +116,7 @@ function iniciarEscolha() {
   $("usar-ponto").disabled = !painelMapa;
   $("usar-ponto").onclick = () => {
     janela.close();
+    tema.mostrarMapa();
     painelMapa.escolherPonto();
   };
 }

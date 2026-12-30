@@ -177,6 +177,10 @@ h2, h3 {
 .trilho [aria-current] { background: #301e16; color: var(--laranja) }
 #abrir-fontes { position: relative; margin-top: auto }
 #abrir-fontes::before { content: ""; position: absolute; top: -3px; width: 40px; height: 1px; background: #323435 }
+.barra-vista, #vista-globo { display: none }
+@media (width < 800px) {
+  #alternar-tema { display: none }
+}
 
 .topo {
   --recuo: clamp(12px, 1.7vw, 36px);
@@ -718,7 +722,7 @@ tbody tr:hover { background: #ffffff08 }
   margin-block: 14px;
 }
 label { min-width: 0; font-size: 13px }
-input:not([type=range], [type=checkbox]), select {
+input:not([type=range], [type=checkbox], [type=radio]), select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -775,8 +779,19 @@ dialog h2 { color: var(--texto) }
   overflow-wrap: anywhere;
 }
 .nota-lugar { font-size: 13px }
-.linha-marca { display: flex; align-items: center; gap: 8px }
-.linha-marca input { flex: none; width: 18px; height: 18px }
+#tema-aparelho {
+  margin: 16px 16px 0;
+  padding: 0 0 8px;
+  border: none;
+  border-bottom: var(--linha);
+  display: flex;
+  gap: 18px;
+}
+#tema-aparelho legend { padding: 0; font-weight: 600 }
+.linha-marca, #tema-aparelho label { display: flex; align-items: center; gap: 8px }
+.linha-marca input, #tema-aparelho input { flex: none; width: 18px; height: 18px }
+#tema-aparelho label { min-height: 44px; cursor: pointer }
+#tema-aparelho input { cursor: pointer }
 #apagar-historico { color: var(--alto) }
 #uso-admin td { white-space: nowrap }
 #sugestoes { max-height: 38dvh; overflow-y: auto }
@@ -884,7 +899,7 @@ dialog h2 { color: var(--texto) }
   .consulta { align-items: start; gap: 6px }
   .medicoes > .info { top: 20px }
   .conteudo { padding: 6px 0 }
-  input:not([type=range], [type=checkbox]), select { font-size: 16px }
+  input:not([type=range], [type=checkbox], [type=radio]), select { font-size: 16px }
   footer { font-size: 12px; padding-inline: 10px }
 }
 @media (max-width: 549px) {

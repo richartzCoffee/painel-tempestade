@@ -287,6 +287,7 @@ function iniciarMapa() {
   const imagens = criarReprodutor(mapa, opcoes);
   return {
     ...imagens,
+    ajustarTamanho: () => mapa.invalidateSize({animate: false}),
     escolherPonto: criarEscolhaDePonto(mapa),
     aeroporto: criarAeroporto(mapa),
     atualizar(forcar) {

@@ -7,8 +7,10 @@
   <meta name="theme-color" content="#0a0b0c">
   <title>Tempestade · Risco de tempestade</title>
   <link rel="icon" href="data:,">
+  <script src="/tema.js"></script>
   <link rel="stylesheet" href="/leaflet.css">
   <link rel="stylesheet" href="/painel.css">
+  <link rel="stylesheet" href="/globo.css">
   <script defer src="/leaflet.js"></script>
   <script defer src="/base.js"></script>
   <script defer src="/lugar.js"></script>
@@ -26,6 +28,8 @@
 </head>
 <body>
   <svg class="simbolos" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-tema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></symbol>
+    <symbol id="i-globo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5q7 3 14 0M5 17.5q7-3 14 0"/></symbol>
     <symbol id="i-local" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
     <symbol id="i-recarregar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4l-2 3m0-6v6h6m-6 3a8 8 0 0 0 14 4l2-3m0 6v-6h-6"/></symbol>
     <symbol id="i-hora" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
@@ -81,6 +85,7 @@
     <a href="#series" title="24 h"><svg class="icone" aria-hidden="true"><use href="#i-grafico"/></svg><span>24 h</span></a>
     <a href="#painel-medicoes" title="Medições"><svg class="icone" aria-hidden="true"><use href="#i-medicao"/></svg><span>Medições</span></a>
     <button type="button" id="abrir-fontes" title="Fontes" aria-haspopup="dialog" aria-controls="fontes"><svg class="icone" aria-hidden="true"><use href="#i-fontes"/></svg><span>Fontes</span></button>
+    <button type="button" id="alternar-tema" aria-label="Ativar tema Globo" title="Ativar tema Globo"><svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg><span>Tema</span></button>
     <button type="button" id="abrir-admin" title="Administração" aria-label="Administração" aria-haspopup="dialog" aria-controls="admin"><svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span></button>
   </nav>
 
@@ -124,6 +129,11 @@
       <h2 id="titulo-admin"><svg class="icone" aria-hidden="true"><use href="#i-ajustes"/></svg>Administração</h2>
       <button type="button" class="quadrado" id="fechar-admin" aria-label="Fechar administração"><svg class="icone" aria-hidden="true"><use href="#i-fechar"/></svg></button>
     </div>
+    <fieldset id="tema-aparelho">
+      <legend>Tema neste aparelho</legend>
+      <label><input type="radio" name="tema" value="missao" checked> Missão</label>
+      <label><input type="radio" name="tema" value="globo"> Globo</label>
+    </fieldset>
     <form id="form-admin" class="corpo-janela">
       <label class="linha-marca"><input type="checkbox" name="guardar"> Guardar o histórico de previsões e observações</label>
       <label>Limite de espaço, em MB <input type="number" name="limite_mb" step="1" required></label>
@@ -212,6 +222,25 @@
       </div>
 
       <div id="lugar-mapa">
+        <div class="barra-vista">
+          <div class="vistas" role="group" aria-label="Visualização central">
+            <button type="button" id="ver-globo" aria-controls="vista-globo" aria-pressed="true"><svg class="icone" aria-hidden="true"><use href="#i-globo"/></svg>Globo</button>
+            <button type="button" id="ver-mapa" aria-controls="regional" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="#i-mapa"/></svg>Mapa</button>
+          </div>
+          <div class="acoes-globo">
+            <button type="button" id="girar-globo" aria-label="Pausar rotação" title="Pausar rotação"><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg></button>
+            <button type="button" id="recentrar-globo" aria-label="Recentrar globo" title="Recentrar globo"><svg class="icone" aria-hidden="true"><use href="#i-centro"/></svg></button>
+            <button type="button" id="ampliar-globo" aria-label="Ampliar mapa" title="Ampliar mapa" aria-haspopup="dialog" aria-controls="tela"><svg class="icone" aria-hidden="true"><use href="#i-expandir"/></svg><span>Ampliar mapa</span></button>
+          </div>
+        </div>
+        <section id="vista-globo" aria-label="Globo de risco de tempestade">
+          <div class="guia-globo"><span id="posicao-globo"></span><span id="gesto-globo">Arraste ou use as setas para girar</span></div>
+          <canvas id="globo" role="img" tabindex="0" aria-label="Globo terrestre" aria-describedby="gesto-globo"></canvas>
+          <div id="legenda-globo" hidden>
+            <p>Uma coluna por hora · A altura indica o risco</p>
+            <div><span class="n0">Baixo</span><span class="n1">Atenção</span><span class="n2">Alto</span><span class="n3">Muito alto</span></div>
+          </div>
+        </section>
         <section class="painel regional" id="regional" aria-labelledby="titulo-mapa">
           <div id="mapa" role="region" aria-label="Mapa regional"></div>
           <div id="mira" role="group" aria-label="Escolher um ponto do mapa" hidden>

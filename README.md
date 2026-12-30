@@ -4,7 +4,11 @@ Painel que mostra, no navegador, o risco de tempestade para qualquer cidade do m
 
 Não precisa de chave de API, de conta nem de biblioteca externa: só do Python.
 
-![Painel completo, com São Paulo como exemplo](docs/imagens/painel.png)
+| Tema Missão (padrão) | Tema Globo |
+|---|---|
+| ![Painel no tema Missão, com o mapa no centro](docs/imagens/painel.png) | ![Painel no tema Globo, com o globo no centro](docs/imagens/globo.png) |
+
+As imagens usam São Paulo como exemplo.
 
 ## O que ele faz
 
@@ -14,29 +18,48 @@ Não precisa de chave de API, de conta nem de biblioteca externa: só do Python.
 - **Alertas da Defesa Civil e avisos do INMET** que valem para a sua região (só no Brasil).
 - **Medições** do aeroporto mais próximo.
 - **Medições próprias**, digitadas no painel, no terminal ou importadas de um CSV.
+- **Dois temas**: Missão, com o mapa no centro, e Globo, com um globo que mostra o risco das próximas 48 horas.
 - **Vários aparelhos, uma consulta só**: o servidor baixa cada dado e cada imagem do mapa uma vez e entrega a todos.
 
 > O índice é uma estimativa, não uma probabilidade, e ainda não foi calibrado. Ele não substitui os avisos oficiais. No Brasil, a Defesa Civil atende pelo 199.
 
-## Instalar
+## Como rodar
 
-### Debian, Ubuntu e derivados
+Você precisa de Linux e de Python 3.11 ou mais novo (`python3 --version` mostra o seu), além de acesso à internet para buscar os dados. Não há nada para compilar nem biblioteca para instalar.
 
-Baixe o arquivo `.deb` em [Releases](https://github.com/richartzCoffee/painel-tempestade/releases/latest) e instale:
-
-```bash
-sudo apt install ./tempestade_1.2.0_all.deb
-```
-
-Abra <http://localhost:8080>. O serviço já fica ligado e volta sozinho quando o computador reinicia. Funciona a partir do Debian 12 e do Ubuntu 24.04 (Python 3.11 ou mais novo).
-
-### Sem instalar
+### Direto do código
 
 ```bash
 git clone https://github.com/richartzCoffee/painel-tempestade.git
+```
+
+```bash
 cd painel-tempestade
+```
+
+```bash
 python3 -m tempestade servir
 ```
+
+Abra <http://localhost:8080> no navegador. Os primeiros dados chegam em alguns segundos, e o painel começa em São Paulo. Para parar, aperte `Ctrl+C` no terminal.
+
+Os dados ficam em `~/.local/share/tempestade`. Para usar outra porta ou outra pasta:
+
+```bash
+python3 -m tempestade servir --porta 8090 --dados ./dados-teste
+```
+
+Para atualizar depois, rode `git pull` na pasta e inicie o painel de novo.
+
+### Como serviço, no Debian, Ubuntu e derivados
+
+Assim o painel liga junto com o computador. Baixe o arquivo `.deb` em [Releases](https://github.com/richartzCoffee/painel-tempestade/releases/latest) e, na pasta em que ele ficou, instale:
+
+```bash
+sudo apt install ./tempestade_1.3.0_all.deb
+```
+
+Abra <http://localhost:8080>. O pacote é feito para o Debian 12, o Ubuntu 24.04 e versões mais novas. Para atualizar, instale o `.deb` novo do mesmo jeito: o banco é mantido.
 
 ## Usar
 
@@ -51,6 +74,12 @@ tempestade local "Belo Horizonte"
 Se você não instalou o pacote, troque `tempestade` por `python3 -m tempestade` em todos os comandos.
 
 A troca vale para todos os aparelhos que usam o painel. O mapa vai até cerca de 500 km em volta da cidade, e o histórico da região anterior continua guardado.
+
+### Trocar o tema
+
+Clique em **Tema**, no menu lateral. No celular, a opção fica em **Ajustes**. A escolha vale só para o aparelho em que você a fez.
+
+No tema Globo, cada coluna sobre a região é uma das próximas 48 horas: a altura e a cor mostram o risco, e a linha vermelha aponta o pico. Arraste para girar. Os botões **Globo** e **Mapa** trocam o que aparece no centro.
 
 ### Escolher o que guardar
 
@@ -87,31 +116,45 @@ Para tirar os dados: `tempestade exportar medicoes.csv`. Para apagar as mediçõ
 
 ### Abrir em outros aparelhos da casa
 
-Por segurança, o painel só aceita o próprio computador. Para abri-lo na rede local, mude em `/etc/default/tempestade`:
+Por segurança, o painel só aceita o próprio computador. Para abri-lo na rede local, se você roda direto do código, inicie assim:
+
+```bash
+python3 -m tempestade servir --host 0.0.0.0
+```
+
+Se você instalou o pacote, mude em `/etc/default/tempestade`:
 
 ```ini
 TEMPESTADE_HOST=0.0.0.0
 ```
 
-Depois, reinicie com `sudo systemctl restart tempestade` e acesse `http://IP-DO-COMPUTADOR:8080`.
+Depois, reinicie com `sudo systemctl restart tempestade`. Nos dois casos, acesse `http://IP-DO-COMPUTADOR:8080` no outro aparelho.
 
 **O painel não tem senha.** Qualquer aparelho da rede poderá ver e alterar os dados. Não o exponha à internet.
 
 ## Telas
 
-| Risco nas próximas 48 horas | No celular |
-|---|---|
-| ![Barras com o risco por hora](docs/imagens/previsao.png) | ![Painel no celular](docs/imagens/celular.png) |
+### Risco nas próximas 48 horas
 
-![Janela Administração, com os limites de espaço e de tempo](docs/imagens/administracao.png)
+![Barras com o risco por hora](docs/imagens/previsao.png)
+
+### Tema Globo com o mapa no centro
+
+![Tema Globo com o mapa no centro](docs/imagens/globo-mapa.png)
+
+### No celular e na Administração
+
+| Tema Missão | Tema Globo | Administração |
+|---|---|---|
+| ![Tema Missão no celular](docs/imagens/celular.png) | ![Tema Globo no celular](docs/imagens/celular-globo.png) | ![Janela Administração, com a escolha do tema e os limites de espaço e de tempo](docs/imagens/administracao.png) |
 
 ## Problemas comuns
 
 | Sintoma | O que fazer |
 |---|---|
-| A página não abre | `systemctl status tempestade` e `journalctl -u tempestade -n 20` |
+| A página não abre | direto do código, veja a mensagem no terminal; com o pacote, use `systemctl status tempestade` e `journalctl -u tempestade -n 20` |
 | "Endereço não autorizado" | inclua o nome usado em `TEMPESTADE_NOMES`, em `/etc/default/tempestade` |
-| Porta 8080 ocupada | mude `TEMPESTADE_PORTA` e, no terminal, use `TEMPESTADE_URL=http://127.0.0.1:PORTA tempestade …` |
+| Porta 8080 ocupada | direto do código, use `--porta 8090`; com o pacote, mude `TEMPESTADE_PORTA` e, no terminal, use `TEMPESTADE_URL=http://127.0.0.1:PORTA tempestade …` |
 | Sem nuvens nem infravermelho | as fontes não têm satélite sobre a Europa, a África, o Oriente Médio e a Índia |
 | "Imagem de RainViewer indisponível" ao animar o mapa | o painel respeita o limite por minuto da fonte; a imagem volta sozinha em cerca de 1 minuto |
 | Sem medição próxima | não há aeroporto com boletim recente num raio de cerca de 250 km |

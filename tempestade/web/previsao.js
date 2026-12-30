@@ -84,6 +84,7 @@ function exibirPrevisao(horas, atual) {
   const selecionada = +seletor.value ? previsao[+seletor.value]?.hora : null;
   previsao = horas.slice(0, 48);
   riscoAtual(atual);
+  tema.atualizarPrevisao(previsao, atual);
   picos(horas);
   $("picos").hidden = $("com-previsao").hidden = !horas.length;
   $("sem-previsao").hidden = Boolean(horas.length);
